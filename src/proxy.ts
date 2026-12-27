@@ -1,49 +1,15 @@
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { site } from "@/content/site";
 import { isLocale, localeCookie, matchLocale } from "@/i18n/config";
-import { normalizePath } from "@/lib/address";
-import { isDatabaseConfigured } from "@/lib/db";
-import { recordEvent } from "@/lib/analytics";
-import { recordRobot } from "@/lib/robots";
-import { findShortlink, isExpired, isReserved, isSlug, targetUrl } from "@/lib/shortlinks";
+import { normalizePath } from "@/modules/analytics/server/address";
+import { recordEvent } from "@/modules/analytics/server/analytics";
+import { recordRobot } from "@/modules/analytics/server/robots";
+import { shortlinkRedirect } from "@/modules/analytics/server/redirect";
 
 const outbound: Record<string, string> = { "/youtube": site.channel, "/subscribe": site.subscribe };
 const sections = ["/method", "/videos", "/services", "/about"];
 
 /** Sends URLs without a language prefix to the visitor's language. */
-/** Redirect of a short link, or nothing when the address is not one. */
-async function shortlink(request: NextRequest, event: NextFetchEvent, slug: string) {
-  if (!isDatabaseConfigured() || !isSlug(slug) || isReserved(slug)) return;
-  try {
-    const link = await findShortlink(slug);
-    if (!link) return;
-    const { pathname, search } = request.nextUrl;
-    let target = new URL(link.fallback || "/", site.url).toString();
-    let status = 302;
-    if (!(await isExpired(link))) {
-      target = targetUrl(link, request.headers.get("user-agent") ?? "", search);
-      status = link.status;
-      // The owner's own clicks are not counted.
-      if (!request.cookies.has("owner")) {
-        const query = new URL(target).search;
-        let referrer = "";
-        try {
-          referrer = new URL(request.headers.get("referer") ?? "").hostname.replace(/^www\./, "");
-        } catch {
-          // No referrer.
-        }
-        event.waitUntil(recordEvent(request.headers, "click", { path: `/${slug}`, slug, referrer, query }));
-      }
-    }
-    event.waitUntil(recordRobot(request.headers, pathname, search));
-    const response = NextResponse.redirect(target, status);
-    response.headers.set("Cache-Control", "private, no-store");
-    return response;
-  } catch (error) {
-    console.error("Short link error:", error instanceof Error ? error.message : error);
-  }
-}
-
 export async function proxy(request: NextRequest, event: NextFetchEvent) {
   const { pathname, search } = request.nextUrl;
   const path = normalizePath(pathname);
@@ -72,7 +38,7 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
 
   const parts = pathname.split("/").filter(Boolean);
   if (parts.length === 1) {
-    const redirect = await shortlink(request, event, parts[0].toLowerCase());
+    const redirect = await shortlinkRedirect(request, event, parts[0].toLowerCase());
     if (redirect) return redirect;
   }
 

@@ -1,22 +1,22 @@
-// Server-only short links: www.ytve.site/<slug> redirects elsewhere and counts each click.
+// Server-only short links: <site>/<slug> redirects elsewhere and counts each click.
 import { randomBytes } from "node:crypto";
-import { site } from "@/content/site";
-import { db, type Row } from "@/lib/db";
+import {  } from "../config";
+import { reservedSlugs } from "../config";
+import { db, type Row } from "./db";
+import { targetUrl, utmFields } from "../shared/link-url";
 
-export const utmFields = ["source", "medium", "campaign", "term", "content"] as const;
+export { targetUrl, utmFields };
 export const redirectTypes = [302, 301, 307] as const;
 
-export type Shortlink = Record<"slug" | "title" | "destination" | "ios" | "android" | "fallback" | "expires" | "created_at" | (typeof utmFields)[number], string> & {
+export type Shortlink = Record<"slug" | "title" | "destination" | "ios" | "android" | "fallback" | "expires" | "created_at" | "folder" | "tags" | "params" | (typeof utmFields)[number], string> & {
   max_clicks: number;
   status: number;
   enabled: number;
 };
 
-/** Addresses the site already uses. */
-const RESERVED = ["en", "es", "api", "dashboard", "privacy", "videos", "method", "services", "about", "youtube", "subscribe", "home"];
 
 export const isSlug = (value: string) => /^[a-z0-9][a-z0-9_-]{0,63}$/.test(value);
-export const isReserved = (value: string) => RESERVED.includes(value);
+export const isReserved = (value: string) => reservedSlugs.includes(value);
 export const randomSlug = () => randomBytes(8).toString("base64url").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 6).padEnd(6, "0");
 
 /** A path on this site or a full http(s) address. */
@@ -30,7 +30,8 @@ export function isDestination(value: string) {
   }
 }
 
-const parse = (row: Row) => row as unknown as Shortlink;
+// A plain copy: some drivers return objects that cannot be passed to a client component.
+const parse = (row: Row) => ({ ...row }) as unknown as Shortlink;
 
 export const listShortlinks = async () => (await db("SELECT * FROM shortlinks ORDER BY created_at DESC")).map(parse);
 
@@ -39,7 +40,7 @@ export async function findShortlink(slug: string) {
   return row ? parse(row) : undefined;
 }
 
-const columns = ["slug", "title", "destination", "ios", "android", "fallback", ...utmFields, "expires", "max_clicks", "status", "enabled", "created_at"] as const;
+const columns = ["slug", "title", "destination", "ios", "android", "fallback", ...utmFields, "expires", "max_clicks", "status", "enabled", "created_at", "folder", "tags", "params"] as const;
 
 export async function saveShortlink(link: Shortlink, exists: boolean) {
   if (exists) {
@@ -50,19 +51,18 @@ export async function saveShortlink(link: Shortlink, exists: boolean) {
   }
 }
 
+export const setShortlinkEnabled = (slug: string, enabled: boolean) => db("UPDATE shortlinks SET enabled = ? WHERE slug = ?", [enabled ? 1 : 0, slug]);
+
+/** Deletes the counted clicks of one link; the link itself stays. */
+export async function resetShortlink(slug: string) {
+  await db("DELETE FROM events WHERE type = 'click' AND slug = ?", [slug]);
+  await db("DELETE FROM robots WHERE path IN (?, ?)", [`/${slug}`, `/${slug}/`]);
+}
+
 /** Removes the link and its clicks, so a later link with the same name starts clean. */
 export async function deleteShortlink(slug: string) {
   await db("DELETE FROM shortlinks WHERE slug = ?", [slug]);
-  await db("DELETE FROM events WHERE type = 'click' AND slug = ?", [slug]);
-}
-
-/** Final address: device destination, the link's UTM tags and whatever came in the short address. */
-export function targetUrl(link: Shortlink, userAgent = "", search = "") {
-  const device = /iphone|ipad|ipod/i.test(userAgent) ? link.ios : /android/i.test(userAgent) ? link.android : "";
-  const url = new URL(device || link.destination, site.url);
-  for (const field of utmFields) if (link[field]) url.searchParams.set(`utm_${field}`, link[field]);
-  for (const [key, value] of new URLSearchParams(search)) if (!url.searchParams.has(key)) url.searchParams.append(key, value);
-  return url.toString();
+  await resetShortlink(slug);
 }
 
 export async function isExpired(link: Shortlink) {

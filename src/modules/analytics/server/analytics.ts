@@ -1,8 +1,8 @@
 // Server-only, cookieless statistics.
 import { createHash } from "node:crypto";
-import { isHostingRobot, normalizePath, parseParams } from "@/lib/address";
-import { db, isDatabaseConfigured } from "@/lib/db";
-import { clientIp } from "@/lib/rate-limit";
+import { isHostingRobot, normalizePath, parseParams } from "./address";
+import { db, isDatabaseConfigured } from "./db";
+import { clientIp } from "./rate-limit";
 
 export const eventTypes = ["view", "click", "subscribe", "youtube", "video", "lead"] as const;
 export type EventType = (typeof eventTypes)[number];

@@ -1,5 +1,5 @@
 // Explanations shown in the information tooltips: what it is, why it matters and how it is obtained.
-import type { Locale } from "@/i18n/config";
+import type { Locale } from "../config";
 
 export type Info = [what: string, why: string, how: string];
 
@@ -108,6 +108,10 @@ const entries: Record<string, Record<Locale, Info>> = {
   clicks: {
     en: ["Times a short link was opened by a person.", "Measures how well each link works.", "Counted by the server before redirecting."],
     es: ["Veces que una persona abrió un enlace corto.", "Mide cómo funciona cada enlace.", "Las cuenta el servidor antes de redirigir."],
+  },
+  received: {
+    en: ["Parameters the destination got.", "Shows which tags and campaigns arrive.", "From the final address of each counted click."],
+    es: ["Parámetros que recibió el destino.", "Muestra qué etiquetas y campañas llegan.", "De la dirección final de cada clic contado."],
   },
   views: {
     en: ["Times a page was opened.", "Measures activity.", "The site reports each page it shows."],

@@ -1,8 +1,8 @@
 // Server-only log of robot requests. Kept apart so they never mix with the statistics of people.
-import { isHostingRobot, normalizePath, parseParams } from "@/lib/address";
-import { BOTS } from "@/lib/analytics";
-import { db, isDatabaseConfigured } from "@/lib/db";
-import { clientIp } from "@/lib/rate-limit";
+import { isHostingRobot, normalizePath, parseParams } from "./address";
+import { BOTS } from "./analytics";
+import { db, isDatabaseConfigured } from "./db";
+import { clientIp } from "./rate-limit";
 
 const KEEP_DAYS = 90;
 

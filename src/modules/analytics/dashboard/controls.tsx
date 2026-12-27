@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { localeCookie, type Locale } from "@/i18n/config";
+import { localeCookie, type Locale } from "../config";
 
 export function DeleteButton({ label, question }: { label: string; question: string }) {
   return (

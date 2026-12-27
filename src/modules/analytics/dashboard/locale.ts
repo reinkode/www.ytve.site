@@ -1,5 +1,5 @@
 import { cookies, headers } from "next/headers";
-import { isLocale, localeCookie, matchLocale } from "@/i18n/config";
+import { isLocale, localeCookie, matchLocale } from "../config";
 
 export async function getLocale() {
   const saved = (await cookies()).get(localeCookie)?.value;

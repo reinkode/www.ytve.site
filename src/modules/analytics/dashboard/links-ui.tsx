@@ -1,0 +1,354 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { siteHost, siteUrl } from "../config";
+import type { Locale } from "../config";
+import { targetUrl, utmFields } from "../shared/link-url";
+import type { Shortlink } from "../server/shortlinks";
+import { removeLink, resetLink, saveLink, toggleLink } from "./actions";
+import { linksText } from "./links-text";
+import { CopyButton, QrButton } from "./qr";
+import { CountUp } from "./visuals";
+
+const field = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2 text-base";
+const chip = "cursor-pointer rounded-full border border-navy/20 bg-white px-3 py-1 text-sm transition hover:border-brand aria-pressed:border-navy aria-pressed:bg-navy aria-pressed:text-white";
+const action = "cursor-pointer underline underline-offset-4 hover:text-brand";
+
+/** Help bubble. Its parent must be positioned (relative). */
+export function Hint({ text }: { text: string }) {
+  return (
+    <span tabIndex={0} aria-label={text} className="group ml-1 inline-flex size-4 cursor-help items-center justify-center rounded-full border border-muted align-middle text-[10px] font-bold text-muted">
+      i
+      <span role="tooltip" className="pointer-events-none absolute inset-x-0 top-7 z-30 hidden min-w-56 rounded-md bg-navy p-3 text-left text-sm font-normal normal-case text-white shadow-lg group-hover:block group-focus:block">{text}</span>
+    </span>
+  );
+}
+
+function Field({ id, label, hint, wide, children }: { id: string; label: string; hint: string; wide?: boolean; children: ReactNode }) {
+  return (
+    <div className={`relative min-w-0 ${wide ? "md:col-span-2" : ""}`}>
+      <label htmlFor={id}>{label}</label>
+      <Hint text={hint} />
+      {children}
+    </div>
+  );
+}
+
+/** Keeps the click figures current while the tab is in view. */
+export function AutoRefresh() {
+  const router = useRouter();
+  useEffect(() => {
+    const timer = setInterval(() => document.visibilityState === "visible" && router.refresh(), 10_000);
+    return () => clearInterval(timer);
+  }, [router]);
+  return null;
+}
+
+const sections = ["basic", "params", "mobile", "expiry", "http"] as const;
+
+/** Short names proposed from the title or the destination. */
+function suggestions(title: string, destination: string) {
+  const words = (title || destination.replace(/^https?:\/\/(www\.)?/, "").replace(/\?.*$/, ""))
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && w !== "com");
+  return [...new Set([words.slice(0, 2).join("-"), words.slice(-2).join("-"), words.find((w) => w.length > 4) ?? ""])].filter(Boolean).map((w) => w.slice(0, 30));
+}
+
+export function LinkForm({ locale, editing, template, folders, tags, cancel }: { locale: Locale; editing?: Shortlink; template?: Shortlink; folders: string[]; tags: string[]; cancel: string }) {
+  const t = linksText[locale];
+  const from = editing ?? template;
+  const [values, setValues] = useState<Record<string, string>>(() => ({
+    destination: from?.destination ?? "", slug: editing?.slug ?? "", title: from?.title ?? "", folder: from?.folder ?? "",
+    ios: from?.ios ?? "", android: from?.android ?? "",
+    expires: from?.expires ?? "", max_clicks: from?.max_clicks ? String(from.max_clicks) : "", fallback: from?.fallback ?? "",
+    status: String(from?.status ?? 302),
+    ...Object.fromEntries(utmFields.map((f) => [f, from?.[f] ?? ""])),
+  }));
+  const [section, setSection] = useState<(typeof sections)[number]>("basic");
+  const [chosen, setChosen] = useState<string[]>(() => from?.tags.split(",").filter(Boolean) ?? []);
+  const [draft, setDraft] = useState("");
+  const [newFolder, setNewFolder] = useState(false);
+  const [enabled, setEnabled] = useState(from ? Boolean(from.enabled) : true);
+  const [rows, setRows] = useState<[string, string][]>(() => [...new URLSearchParams(from?.params ?? "")]);
+  const [sample, setSample] = useState("fbclid=abc123");
+  const params = new URLSearchParams(rows.filter(([key]) => key.trim())).toString();
+
+  const bind = (name: string) => ({
+    id: `link-${name}`, name, value: values[name], className: field,
+    onChange: (event: { target: { value: string } }) => setValues((v) => ({ ...v, [name]: event.target.value })),
+  });
+  const text = (name: string, label: string, hint: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <Field key={name} id={`link-${name}`} label={label} hint={hint}><input maxLength={1000} {...bind(name)} {...extra} /></Field>
+  );
+
+  let preview = "";
+  try {
+    if (values.destination) preview = targetUrl({ ...values, params } as never, "", sample);
+  } catch {
+    // Still being typed.
+  }
+  const addTag = (value: string) => {
+    const tag = value.trim().toLowerCase();
+    if (tag) setChosen((list) => [...new Set([...list, tag])]);
+    setDraft("");
+  };
+  const set = (name: string, value: string) => setValues((v) => ({ ...v, [name]: value }));
+  const panel = (name: (typeof sections)[number]) => `${section === name ? "rise grid grid-cols-1" : "hidden"} gap-4 md:col-span-2 md:grid-cols-2`;
+
+  return (
+    <form action={saveLink} className="mt-3 grid grid-cols-1 gap-4 text-base md:grid-cols-2"
+      onInvalidCapture={() => setSection("basic")}
+      onKeyDown={(event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+          event.preventDefault();
+          event.currentTarget.requestSubmit();
+        }
+      }}>
+      {editing && <input type="hidden" name="existing" value={editing.slug} />}
+      <input type="hidden" name="params" value={params} />
+      <input type="hidden" name="tags" value={[...chosen, draft].filter(Boolean).join(",")} />
+      <div role="tablist" className="flex flex-wrap gap-2 md:col-span-2">
+        {sections.map((name) => (
+          <span key={name} className="relative">
+            <button type="button" role="tab" aria-selected={section === name} title={t.sectionHelp[name]} onClick={() => setSection(name)}
+              className={`${chip} aria-selected:border-navy aria-selected:bg-navy aria-selected:text-white`}>{t.sections[name]}</button>
+          </span>
+        ))}
+      </div>
+
+      <div className={panel("basic")}>
+        <Field id="link-slug" label={t.slug} hint={t.help.slug} wide>
+          <span className="mt-1 flex items-stretch overflow-hidden rounded-md border-2 border-navy/20 bg-white focus-within:border-brand">
+            <span className="flex items-center border-r border-navy/20 bg-mist px-3 text-muted">{siteHost}/</span>
+            <input {...bind("slug")} className="min-w-0 flex-1 px-3 py-2 outline-none disabled:text-muted" disabled={Boolean(editing)} placeholder="oferta" maxLength={64} />
+          </span>
+          {!editing && (
+            <span className="mt-2 flex flex-wrap gap-2">
+              {suggestions(values.title, values.destination).map((word) => <button type="button" key={word} className={chip} onClick={() => set("slug", word)}>{word}</button>)}
+              <button type="button" className={chip} title={t.random} onClick={() => set("slug", Math.random().toString(36).slice(2, 8))}>↻ {t.random}</button>
+            </span>
+          )}
+        </Field>
+        <Field id="link-title" label={t.name} hint={t.help.title} wide><input maxLength={150} {...bind("title")} /></Field>
+        <Field id="link-destination" label={t.destination} hint={t.help.destination} wide>
+          <span className="flex items-center gap-2">
+            <input required maxLength={1000} {...bind("destination")} />
+            {preview && <a href={preview} target="_blank" rel="noreferrer" title={t.open} aria-label={t.open} className="text-xl hover:text-brand">↗</a>}
+          </span>
+        </Field>
+        <Field id="link-tags" label={t.tags} hint={t.help.tags}>
+          <span className="mt-1 flex flex-wrap items-center gap-2 rounded-md border-2 border-navy/20 bg-white px-2 py-1 focus-within:border-brand">
+            {chosen.map((tag) => (
+              <button type="button" key={tag} className={chip} title={t.removeTag} onClick={() => setChosen(chosen.filter((x) => x !== tag))}>{tag} ✕</button>
+            ))}
+            <input id="link-tags" className="min-w-24 flex-1 py-1 outline-none" maxLength={30} value={draft}
+              onChange={(event) => {
+                const parts = event.target.value.split(",");
+                const rest = parts.pop() ?? "";
+                parts.forEach(addTag);
+                setDraft(rest);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  addTag(draft);
+                }
+              }} />
+          </span>
+          <span className="text-sm text-muted">{t.tagHow}</span>
+          <span className="mt-1 flex flex-wrap gap-2">
+            {tags.filter((tag) => !chosen.includes(tag)).map((tag) => <button type="button" key={tag} className={chip} onClick={() => addTag(tag)}>+ {tag}</button>)}
+          </span>
+        </Field>
+        <Field id="link-folder" label={t.folder} hint={t.help.folder}>
+          <select id="link-folder" className={field} value={newFolder ? "+" : values.folder}
+            onChange={(event) => {
+              setNewFolder(event.target.value === "+");
+              set("folder", event.target.value === "+" ? "" : event.target.value);
+            }}>
+            <option value="">{t.noFolder}</option>
+            {folders.map((f) => <option key={f} value={f}>📁 {f}</option>)}
+            <option value="+">+ {t.newFolder}</option>
+          </select>
+          {newFolder && <input className={field} autoFocus maxLength={80} placeholder={t.newFolder} aria-label={t.newFolder} value={values.folder} onChange={(event) => set("folder", event.target.value)} />}
+          <input type="hidden" name="folder" value={values.folder} />
+        </Field>
+      </div>
+
+      <div className={panel("params")}>
+      <fieldset className="relative min-w-0 md:col-span-2">
+        <legend>{t.params}<Hint text={t.help.params} /></legend>
+        {rows.map((row, index) => (
+          <div key={index} className="mt-1 flex items-center gap-2">
+            {[0, 1].map((part) => (
+              <input key={part} className={`${field} min-w-0`} maxLength={200} value={row[part]} aria-label={part ? t.value : t.key} placeholder={part ? t.value : t.key}
+                onChange={(event) => setRows(rows.map((r, i) => (i === index ? (part ? [r[0], event.target.value] : [event.target.value, r[1]]) : r)))} />
+            ))}
+            <button type="button" className={action} title={t.removeParam} aria-label={t.removeParam} onClick={() => setRows(rows.filter((_, i) => i !== index))}>✕</button>
+          </div>
+        ))}
+        <button type="button" className={`mt-2 ${chip}`} onClick={() => setRows([...rows, ["", ""]])}>+ {t.addParam}</button>
+      </fieldset>
+
+      <p className="relative font-semibold md:col-span-2">{t.utm}<Hint text={t.help.utm} /></p>
+      {utmFields.map((f) => text(f, `utm_${f}`, t.help[f], { maxLength: 100 }))}
+      </div>
+
+      <div className={panel("mobile")}>
+        {text("ios", t.ios, t.help.ios)}
+        {text("android", t.android, t.help.android)}
+      </div>
+
+      <div className={panel("expiry")}>
+        {text("expires", t.expires, t.help.expires, { type: "date" })}
+        {text("max_clicks", t.maxClicks, t.help.maxClicks, { type: "number", min: 1 })}
+        {text("fallback", t.fallback, t.help.fallback)}
+      </div>
+
+      <div className={panel("http")}>
+        <Field id="link-status" label={t.status} hint={t.help.status}>
+          <select {...bind("status")}>{[302, 301, 307].map((s) => <option key={s} value={s}>{s} · {(t.types as Record<string, string>)[s]}</option>)}</select>
+        </Field>
+      </div>
+
+      <div className="rise rounded-xl bg-mist p-3 md:col-span-2">
+        <Field id="link-sample" label={t.sample} hint={t.help.sample}>
+          <input id="link-sample" className={field} value={sample} onChange={(event) => setSample(event.target.value)} />
+        </Field>
+        <p className="relative mt-2 text-sm font-semibold">{t.preview}<Hint text={t.help.preview} /></p>
+        <p className="break-all text-sm" aria-live="polite">{preview || "—"}</p>
+      </div>
+
+      <div className="relative md:col-span-2">
+        <label><input type="checkbox" name="enabled" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} className="mr-2" />{t.enabled}</label>
+        <Hint text={t.help.enabled} />
+      </div>
+      <div className="flex items-center gap-4">
+        <button type="submit" title="Ctrl+S" className="btn btn-brand cursor-pointer">{t.save} <kbd className="ml-1 font-sans text-xs opacity-80">Ctrl+S</kbd></button>
+        {(editing || template) && <a href={cancel} className={action}>{t.cancel}</a>}
+      </div>
+    </form>
+  );
+}
+
+/** A form that asks in a popup before it is sent. */
+function Confirm({ action: run, fields, trigger, question, confirm, cancel, title, className }: {
+  action: (form: FormData) => Promise<void>; fields: Record<string, string>; trigger: ReactNode; question: string; confirm: string; cancel: string; title: string; className: string;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <button type="button" title={title} className={className} onClick={() => dialog.current?.showModal()}>{trigger}</button>
+      <dialog ref={dialog} className="rise m-auto w-[min(26rem,90vw)] rounded-2xl p-6 text-left shadow-2xl backdrop:bg-navy/60">
+        <p className="text-base">{question}</p>
+        <form action={run} onSubmit={() => dialog.current?.close()} className="mt-4 flex justify-end gap-4">
+          {Object.entries(fields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
+          <button type="button" autoFocus className={action} onClick={() => dialog.current?.close()}>{cancel}</button>
+          <button type="submit" className="btn btn-brand cursor-pointer">{confirm}</button>
+        </form>
+      </dialog>
+    </>
+  );
+}
+
+export type LinkItem = Shortlink & { clicks: number; expired: boolean; target: string };
+
+export function LinkList({ locale, links, base }: { locale: Locale; links: LinkItem[]; base: string }) {
+  const t = linksText[locale];
+  const [search, setSearch] = useState("");
+  const [folder, setFolder] = useState("");
+  const [tag, setTag] = useState("");
+  const [order, setOrder] = useState("new");
+  const tagsOf = (link: LinkItem) => link.tags.split(",").filter(Boolean);
+  const folders = [...new Set(links.map((l) => l.folder).filter(Boolean))].sort();
+  const tags = [...new Set(links.flatMap(tagsOf))].sort();
+  // A folder or tag that no longer exists must not hide everything.
+  const inFolder = folders.includes(folder) ? folder : "";
+  const withTag = tags.includes(tag) ? tag : "";
+  const needle = search.trim().toLowerCase();
+  const shown = links
+    .filter((l) => (!inFolder || l.folder === inFolder) && (!withTag || tagsOf(l).includes(withTag))
+      && (!needle || `${l.slug} ${l.title} ${l.destination} ${l.folder} ${l.tags}`.toLowerCase().includes(needle)))
+    .sort((a, b) => (order === "clicks" ? b.clicks - a.clicks : order === "name" ? a.slug.localeCompare(b.slug) : b.created_at.localeCompare(a.created_at)));
+  const pick = (label: string, value: string, active: string, set: (v: string) => void, count: number) => (
+    <button type="button" key={value} className={chip} aria-pressed={value === active} onClick={() => set(value === active ? "" : value)}>{label} <span className="opacity-60">{count}</span></button>
+  );
+
+  return (
+    <section className="mt-4">
+      <div className="grid gap-3 text-base md:grid-cols-[1fr_auto]">
+        <div className="relative">
+          <label htmlFor="link-search">{t.search}</label><Hint text={t.help.search} />
+          <input id="link-search" type="search" className={field} value={search} onChange={(event) => setSearch(event.target.value)} />
+        </div>
+        <div className="relative">
+          <label htmlFor="link-order">{t.sort}</label><Hint text={t.help.sort} />
+          <select id="link-order" className={field} value={order} onChange={(event) => setOrder(event.target.value)}>
+            {Object.entries(t.orders).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </div>
+      </div>
+      {folders.length > 0 && (
+        <div className="relative mt-3 flex flex-wrap items-center gap-2 text-base">
+          <span>{t.folders}<Hint text={t.help.folders} /></span>
+          {folders.map((f) => pick(`📁 ${f}`, f, inFolder, setFolder, links.filter((l) => l.folder === f).length))}
+        </div>
+      )}
+      {tags.length > 0 && (
+        <div className="relative mt-2 flex flex-wrap items-center gap-2 text-base">
+          <span>{t.tags}<Hint text={t.help.tagFilter} /></span>
+          {tags.map((value) => pick(`# ${value}`, value, withTag, setTag, links.filter((l) => tagsOf(l).includes(value)).length))}
+        </div>
+      )}
+
+      <ul className="mt-4 grid gap-3">
+        {shown.map((link) => {
+          const short = `${siteUrl}/${link.slug}`;
+          return (
+            <li key={link.slug} className="rise flex flex-wrap items-start gap-4 rounded-2xl border border-navy/10 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+              <div className="min-w-0 flex-1">
+                <p>
+                  <span className="text-xl font-semibold">/{link.slug}</span> {link.title && <span className="text-muted">· {link.title}</span>}
+                  {link.expired && <span className="ml-2 rounded bg-mist px-2 text-sm">{link.enabled ? t.expired : t.paused}</span>}
+                </p>
+                <p className="break-all text-sm text-muted">→ {link.target}</p>
+                <p className="mt-2 flex flex-wrap gap-2">
+                  {link.folder && <button type="button" title={t.help.folders} className={chip} onClick={() => setFolder(link.folder)}>📁 {link.folder}</button>}
+                  {tagsOf(link).map((value) => <button type="button" key={value} title={t.help.tagFilter} className={chip} onClick={() => setTag(value)}># {value}</button>)}
+                </p>
+                <div className="mt-2 flex flex-wrap items-start gap-4 text-sm">
+                  <span title={t.help.copy}><CopyButton value={short} label={t.copy} done={t.copied} /></span>
+                  <span title={t.help.qr}><QrButton value={short} name={link.slug} label={t.qr} download={t.download} /></span>
+                  <a title={t.help.stats} href={`${base}&link=${link.slug}#link-stats`} className={action}>{t.stats}</a>
+                  <a title={t.help.editLink} href={`${base}&edit=${link.slug}`} className={action}>{t.editShort}</a>
+                  <a title={t.help.duplicate} href={`${base}&copy=${link.slug}`} className={action}>{t.duplicate}</a>
+                </div>
+              </div>
+              <div className="text-right">
+                <p className="text-3xl font-semibold tabular-nums"><CountUp value={link.clicks} /></p>
+                <p className="text-sm text-muted">{t.clicks}</p>
+                <div className="mt-2 flex flex-col items-end gap-2 text-sm">
+                  {link.enabled ? (
+                    <Confirm action={toggleLink} fields={{ slug: link.slug, enabled: "0" }} title={t.help.pause} className={chip} trigger={`⏸ ${t.pause}`}
+                      question={t.confirmPause.replace("{slug}", link.slug)} confirm={t.pause} cancel={t.cancel} />
+                  ) : (
+                    <form action={toggleLink}>
+                      <input type="hidden" name="slug" value={link.slug} />
+                      <input type="hidden" name="enabled" value="1" />
+                      <button type="submit" title={t.help.resume} className={chip}>▶ {t.resume}</button>
+                    </form>
+                  )}
+                  <Confirm action={resetLink} fields={{ slug: link.slug }} title={t.help.reset} className={action} trigger={t.reset}
+                    question={t.confirmReset.replace("{slug}", link.slug)} confirm={t.reset} cancel={t.cancel} />
+                  <Confirm action={removeLink} fields={{ slug: link.slug }} title={t.help.remove} className={`${action} text-brand`} trigger={t.remove}
+                    question={t.confirm.replace("{slug}", link.slug)} confirm={t.remove} cancel={t.cancel} />
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {shown.length === 0 && <p className="mt-2 text-muted">{links.length ? t.noMatch : t.empty}</p>}
+    </section>
+  );
+}

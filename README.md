@@ -28,7 +28,7 @@ It only appears when these variables exist at build time (see `.env.example`):
 Set them in Hostinger (Node.js app, environment variables) and redeploy.
 
 ## Dashboard and short links
-`/dashboard` shows visitor statistics and manages tracked links (`/go/<name>/`) with UTM parameters.
+`/dashboard` shows visitor statistics and manages short links. All of it lives in `src/modules/analytics/` (see its README).
 Statistics are first-party and cookieless. It needs these variables:
 
 - `DATABASE_URL`: MySQL connection string (created by Hostinger). Tables are created automatically.

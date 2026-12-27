@@ -1,12 +1,12 @@
 "use server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { recordAccess } from "@/lib/access";
-import { normalizePath } from "@/lib/address";
-import { isSignedIn, signIn, signOut } from "@/lib/auth";
-import { clientIp, createLimiter } from "@/lib/rate-limit";
-import { deleteStatistics } from "@/lib/report";
-import { deleteShortlink, findShortlink, isDestination, isReserved, isSlug, randomSlug, redirectTypes, saveShortlink } from "@/lib/shortlinks";
+import { recordAccess } from "../server/access";
+import { normalizePath } from "../server/address";
+import { isSignedIn, signIn, signOut } from "../server/auth";
+import { clientIp, createLimiter } from "../server/rate-limit";
+import { deleteStatistics } from "../server/report";
+import { deleteShortlink, resetShortlink, setShortlinkEnabled, findShortlink, isDestination, isReserved, isSlug, randomSlug, redirectTypes, saveShortlink } from "../server/shortlinks";
 
 const tooManyFromIp = createLimiter(5, 15 * 60 * 1000);
 // The IP header can be forged, so failed attempts are also capped globally.
@@ -40,6 +40,20 @@ export async function removeStatistics(form: FormData) {
   redirect("/dashboard/?days=30&deleted=1");
 }
 
+/** Up to 20 additional parameters that fit in the column. */
+function cleanParams(raw: string) {
+  const out = new URLSearchParams();
+  for (const [rawKey, value] of [...new URLSearchParams(raw)].slice(0, 20)) {
+    const key = rawKey.trim();
+    if (!key) continue;
+    const next = new URLSearchParams(out);
+    next.append(key, value.trim());
+    if (next.toString().length > 1000) break;
+    out.append(key, value.trim());
+  }
+  return out.toString();
+}
+
 export async function saveLink(form: FormData) {
   if (!(await isSignedIn())) redirect("/dashboard/");
   const field = (name: string, max = 100) => String(form.get(name) ?? "").trim().slice(0, max);
@@ -54,7 +68,9 @@ export async function saveLink(form: FormData) {
   const status = Number(field("status"));
   await saveShortlink(
     {
-      ...addresses, slug, title: field("title", 150),
+      ...addresses, slug, title: field("title", 150), folder: field("folder", 80),
+      tags: [...new Set(field("tags", 300).split(",").map((tag) => tag.trim().toLowerCase().slice(0, 30)).filter(Boolean))].slice(0, 10).join(","),
+      params: cleanParams(field("params", 4000)),
       source: field("source"), medium: field("medium"), campaign: field("campaign"), term: field("term"), content: field("content"),
       expires: /^\d{4}-\d{2}-\d{2}$/.test(field("expires")) ? field("expires") : "",
       max_clicks: Math.min(Math.max(0, Math.floor(Number(field("max_clicks")) || 0)), 1_000_000_000),
@@ -70,5 +86,17 @@ export async function saveLink(form: FormData) {
 export async function removeLink(form: FormData) {
   if (!(await isSignedIn())) redirect("/dashboard/");
   await deleteShortlink(String(form.get("slug") ?? ""));
+  redirect("/dashboard/?view=links");
+}
+
+export async function toggleLink(form: FormData) {
+  if (!(await isSignedIn())) redirect("/dashboard/");
+  await setShortlinkEnabled(String(form.get("slug") ?? ""), form.get("enabled") === "1");
+  redirect("/dashboard/?view=links");
+}
+
+export async function resetLink(form: FormData) {
+  if (!(await isSignedIn())) redirect("/dashboard/");
+  await resetShortlink(String(form.get("slug") ?? ""));
   redirect("/dashboard/?view=links");
 }

@@ -1,7 +1,7 @@
 // Server-only log of who opens or tries to open the dashboard. It never adds to the statistics.
-import { browser, device } from "@/lib/analytics";
-import { db, isDatabaseConfigured } from "@/lib/db";
-import { clientIp } from "@/lib/rate-limit";
+import { browser, device } from "./analytics";
+import { db, isDatabaseConfigured } from "./db";
+import { clientIp } from "./rate-limit";
 
 export type Outcome = "opened" | "ok" | "wrong" | "locked";
 export type Access = { created_at: string; outcome: Outcome; device: string; browser: string; ip: string };

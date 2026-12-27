@@ -1,6 +1,8 @@
 /** Hostinger runs Next.js in server mode and sets `output` itself. */
 const nextConfig = {
   trailingSlash: true,
+  // The location database is read from disk, so it must be part of the deployment.
+  outputFileTracingIncludes: { "/dashboard": ["./node_modules/@ip-location-db/dbip-city-mmdb/*.mmdb"] },
   images: { unoptimized: true },
   // The CDN in front of Hostinger can change the Host header seen by Server Actions.
   experimental: { serverActions: { allowedOrigins: ["www.ytve.site", "ytve.site"] } },

@@ -1,4 +1,4 @@
-import type { Ranking } from "@/lib/report";
+import type { Ranking } from "../server/report";
 import { Icon, ValueIcon, type Glyph, type Kind } from "./icons";
 import { CountUp } from "./visuals";
 

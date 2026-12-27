@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import type { Live } from "@/lib/report";
+import type { Live } from "../server/report";
 import { ValueIcon } from "./icons";
 
 type Labels = Record<"live" | "activeNow" | "lastHalfHour" | "latest" | "time" | "address" | "ip" | "source" | "device" | "updates" | "updateError" | "empty", string>;

@@ -1,4 +1,4 @@
-import type { Locale } from "@/i18n/config";
+import type { Locale } from "../config";
 
 const en = {
   title: "Dashboard", password: "Password", signIn: "Sign in", signOut: "Sign out",

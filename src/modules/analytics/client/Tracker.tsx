@@ -1,7 +1,7 @@
 "use client";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import type { Locale } from "@/i18n/config";
+import type { Locale } from "../config";
 
 /** Sends visits and key clicks to our own statistics. Uses no cookies. */
 export default function Tracker({ locale }: { locale: Locale }) {

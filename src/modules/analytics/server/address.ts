@@ -1,5 +1,7 @@
 // Normalises the addresses and query parameters we keep in the statistics.
-import { isLocale } from "@/i18n/config";
+import { isLocale } from "../config";
+
+export { isHostingRobot } from "../config";
 
 export type Params = Record<string, string>;
 
@@ -27,7 +29,3 @@ export function parseParams(search: string): Params {
   }
   return params;
 }
-
-/** Requests made by the hosting itself (LiteSpeed page optimiser, Hostinger network) are not visitors. */
-export const isHostingRobot = (ip: string, params: Params) =>
-  "lscwp_ctrl" in params || ip.toLowerCase().startsWith("2a02:4780:") || ip === "217.65.157.110";

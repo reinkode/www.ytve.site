@@ -1,6 +1,6 @@
 // Server-only aggregation and deletion of statistics.
-import { isHostingRobot, normalizePath, type Params } from "@/lib/address";
-import { db, type Row } from "@/lib/db";
+import { isHostingRobot, normalizePath, type Params } from "./address";
+import { db, type Row } from "./db";
 
 const LIMIT = 50_000;
 
@@ -157,6 +157,7 @@ export async function getReport(range: Range, filter: Filter = {}) {
     utm: utmKeys.map(paramCard),
     otherParams: otherKeys.map(({ label }) => paramCard(label)),
     ips: ranking(views.map((row) => String(row.ip ?? "")), 50),
+    hits: views.map((row): [string, string] => [String(row.ip ?? ""), String(row.visitor)]),
     sources: ranking([...visitors].map(sourceOf)),
     referrers: ranking(views.map((row) => String(row.referrer))),
     leadSources: ranking(leads.map((row) => sourceOf(String(row.visitor)))),
@@ -180,13 +181,46 @@ export async function deleteStatistics(path?: string) {
 }
 
 /** Clicks on short links in a period: totals per link, and the detail of one (or of all). */
-export async function getLinkReport(range: Range, slug?: string) {
+export async function getLinkReport(range: Range, slugs: string[], slug?: string) {
   const length = Math.round((Date.parse(range.to) - Date.parse(range.from)) / DAY) + 1;
   const rows = (await db(`SELECT * FROM events WHERE type = 'click' AND day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, [range.from, range.to]))
     .filter((row) => !isRobot(row));
   const chosen = slug ? rows.filter((row) => row.slug === slug) : rows;
   const unique = (list: Row[]) => new Set(list.map((row) => row.visitor)).size;
+
+  // Robots that opened a link are logged apart; they are listed but never counted as clicks.
+  const wanted = new Set(slug ? [slug] : slugs);
+  const bots = (await db(`SELECT created_at, name, path, ip FROM robots WHERE day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, [range.from, range.to]))
+    .map((row) => ({ row, slug: String(row.path).replace(/^\/|\/$/g, "").toLowerCase() }))
+    .filter((bot) => wanted.has(bot.slug));
+  const utmOf = (row: Row) => {
+    try {
+      return String(JSON.parse(String(row.params || "{}")).utm_source ?? "");
+    } catch {
+      return "";
+    }
+  };
+  const stream = [
+    ...chosen.map((row) => ({ slug: String(row.slug), at: String(row.created_at), robot: "", ip: String(row.ip ?? ""), referrer: String(row.referrer ?? ""), utm: utmOf(row), browser: String(row.browser), device: String(row.device) })),
+    ...bots.map(({ row, slug }) => ({ slug, at: String(row.created_at), robot: String(row.name), ip: String(row.ip ?? ""), referrer: "", utm: "", browser: "", device: "" })),
+  ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 500);
+
+  // A conversion is a goal reached on this site by someone who clicked a link earlier that day.
+  const goals = (await db(`SELECT * FROM events WHERE type IN ('lead', 'subscribe', 'video') AND day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, [range.from, range.to]))
+    .filter((row) => !isRobot(row));
+  const converters = new Set<unknown>();
+  const conversions = goals.flatMap((goal) => {
+    // Clicks are newest first, so this is the last one before the goal.
+    const click = rows.find((row) => row.visitor === goal.visitor && String(row.created_at) <= String(goal.created_at));
+    if (!click || (slug && click.slug !== slug)) return [];
+    converters.add(goal.visitor);
+    return [{ slug: String(click.slug), at: String(goal.created_at), type: String(goal.type), ip: String(goal.ip ?? ""), utm: utmOf(click) }];
+  });
+
   return {
+    stream,
+    conversions,
+    converted: converters.size,
     perLink: new Map(ranking(rows.map((row) => String(row.slug)), 1000).map((r) => [r.label, r.value])),
     clicks: chosen.length,
     visitors: unique(chosen),
@@ -200,5 +234,13 @@ export async function getLinkReport(range: Range, slug?: string) {
     devices: ranking(chosen.map((row) => String(row.device))),
     browsers: ranking(chosen.map((row) => String(row.browser))),
     addresses: ranking(chosen.map((row) => String(row.ip ?? "")), 30),
+    hits: chosen.map((row): [string, string] => [String(row.ip ?? ""), String(row.visitor)]),
+    params: ranking(chosen.flatMap((row) => {
+      try {
+        return Object.entries(JSON.parse(String(row.params || "{}"))).map(([key, value]) => `${key}=${value}`);
+      } catch {
+        return [];
+      }
+    }), 20),
   };
 }

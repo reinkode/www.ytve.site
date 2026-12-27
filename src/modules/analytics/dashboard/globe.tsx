@@ -1,0 +1,172 @@
+"use client";
+
+import { geoContains, geoDistance, geoGraticule10, geoNaturalEarth1, geoOrthographic, geoPath } from "d3-geo";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { feature } from "topojson-client";
+import type { GeometryCollection, Topology } from "topojson-specification";
+import world from "world-atlas/countries-110m.json";
+import type { Locations, Point } from "../server/geo";
+
+export type GlobeText = {
+  title: string; help: string; countries: string; places: string; visits: string; visitors: string; unknown: string;
+  globe: string; map: string; spin: string; stop: string; zoomIn: string; zoomOut: string; empty: string; more: string; credit: string;
+};
+
+const atlas = world as unknown as Topology<{ countries: GeometryCollection }>;
+const shapes = feature(atlas, atlas.objects.countries).features;
+const W = 640;
+const H = 440;
+const button = "cursor-pointer rounded-md border border-navy/20 bg-white px-3 py-1 text-sm hover:border-brand aria-pressed:border-navy aria-pressed:bg-navy aria-pressed:text-white";
+
+export function Globe({ data, t, help }: { data: Locations; t: GlobeText; help: React.ReactNode }) {
+  const [ready, setReady] = useState(false);
+  const [flat, setFlat] = useState(false);
+  const [rotation, setRotation] = useState<[number, number]>(() => {
+    const top = data.places[0];
+    return top ? [-top.lon, -Math.max(-35, Math.min(35, top.lat))] : [60, -15];
+  });
+  const [zoom, setZoom] = useState(1);
+  const [spin, setSpin] = useState(true);
+  const [hover, setHover] = useState("");
+  const [all, setAll] = useState(false);
+  const drag = useRef<{ x: number; y: number; start: [number, number] } | null>(null);
+
+  useEffect(() => {
+    setReady(true);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setSpin(false);
+  }, []);
+  useEffect(() => {
+    if (!spin || flat || hover) return;
+    const timer = setInterval(() => !drag.current && document.visibilityState === "visible" && setRotation(([x, y]) => [x + 0.2, y]), 50);
+    return () => clearInterval(timer);
+  }, [spin, flat, hover]);
+
+  const visited = useMemo(() => {
+    const names = new Set(data.countries.map((c) => c.english));
+    return new Set(shapes.filter((shape) => names.has(String((shape.properties as { name?: string } | null)?.name)) || data.places.some((p) => geoContains(shape, [p.lon, p.lat]))));
+  }, [data.countries, data.places]);
+
+  const projection = flat
+    ? geoNaturalEarth1().scale(118 * zoom).translate([W / 2, H / 2]).rotate([0, 0])
+    : geoOrthographic().scale(205 * zoom).translate([W / 2, H / 2]).rotate([rotation[0], rotation[1]]).clipAngle(90);
+  const draw = geoPath(projection);
+
+  // Places that would overlap on screen share one bubble with the sum.
+  const bubbles: { x: number; y: number; visits: number; names: string[] }[] = [];
+  for (const p of data.places) {
+    if (!flat && geoDistance([p.lon, p.lat], [-rotation[0], -rotation[1]]) > Math.PI / 2 - 0.05) continue;
+    const xy = projection([p.lon, p.lat]);
+    if (!xy) continue;
+    const near = bubbles.find((b) => Math.hypot(b.x - xy[0], b.y - xy[1]) < 24);
+    if (near) {
+      near.visits += p.visits;
+      near.names.push(p.label);
+    } else bubbles.push({ x: xy[0], y: xy[1], visits: p.visits, names: [p.label] });
+  }
+  const most = Math.max(1, ...bubbles.map((b) => b.visits));
+  const focus = (p: Point) => {
+    setSpin(false);
+    setFlat(false);
+    setRotation([-p.lon, -p.lat]);
+    setZoom((z) => Math.max(z, 1.6));
+  };
+  const shown = bubbles.find((b) => b.names[0] === hover);
+  const top = Math.max(1, data.countries[0]?.visits ?? 1);
+
+  return (
+    <section className="relative mt-4 rounded-2xl border border-navy/10 bg-white p-5 shadow-sm">
+      <h3 className="text-2xl font-bold">{t.title}{help}</h3>
+      {data.countries.length === 0 && <p className="mt-2 text-muted">{t.empty}</p>}
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" className={button} aria-pressed={!flat} onClick={() => setFlat(false)}>🌍 {t.globe}</button>
+        <button type="button" className={button} aria-pressed={flat} onClick={() => setFlat(true)}>🗺 {t.map}</button>
+        {!flat && <button type="button" className={button} onClick={() => setSpin(!spin)}>{spin ? `⏸ ${t.stop}` : `▶ ${t.spin}`}</button>}
+        <button type="button" className={button} aria-label={t.zoomIn} title={t.zoomIn} onClick={() => setZoom((z) => Math.min(6, z * 1.4))}>＋</button>
+        <button type="button" className={button} aria-label={t.zoomOut} title={t.zoomOut} onClick={() => setZoom((z) => Math.max(1, z / 1.4))}>－</button>
+      </div>
+
+      <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-[3fr_2fr]">
+        <div className="relative min-w-0">
+          {ready && (
+            <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t.title} tabIndex={0}
+              className={`w-full select-none ${flat ? "" : "cursor-grab touch-none active:cursor-grabbing"}`}
+              onPointerDown={(event) => {
+                if (flat) return;
+                event.currentTarget.setPointerCapture(event.pointerId);
+                drag.current = { x: event.clientX, y: event.clientY, start: rotation };
+              }}
+              onPointerMove={(event) => {
+                const from = drag.current;
+                if (!from) return;
+                const speed = 0.4 / zoom;
+                setRotation([from.start[0] + (event.clientX - from.x) * speed, Math.max(-90, Math.min(90, from.start[1] - (event.clientY - from.y) * speed))]);
+              }}
+              onPointerUp={() => (drag.current = null)}
+              onPointerCancel={() => (drag.current = null)}
+              onKeyDown={(event) => {
+                const step = ({ ArrowLeft: [10, 0], ArrowRight: [-10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] } as Record<string, [number, number]>)[event.key];
+                if (!step || flat) return;
+                event.preventDefault();
+                setSpin(false);
+                setRotation(([x, y]) => [x + step[0], y + step[1]]);
+              }}>
+              <path d={draw({ type: "Sphere" }) ?? ""} className="fill-mist stroke-navy/20" />
+              <path d={draw(geoGraticule10()) ?? ""} className="fill-none stroke-navy/10" />
+              {shapes.map((shape, index) => (
+                <path key={index} d={draw(shape) ?? ""} className={visited.has(shape) ? "fill-brand/25 stroke-white" : "fill-navy/15 stroke-white"} />
+              ))}
+              {bubbles.map((b) => {
+                const r = 10 + 14 * Math.sqrt(b.visits / most);
+                return (
+                  <g key={b.names[0]} transform={`translate(${b.x},${b.y})`} onPointerEnter={() => setHover(b.names[0])} onPointerLeave={() => setHover("")}>
+                    <circle r={r} className="fill-brand stroke-white" strokeWidth={2} />
+                    <text textAnchor="middle" dy="0.35em" className="fill-white text-[13px] font-bold">{b.visits}</text>
+                  </g>
+                );
+              })}
+            </svg>
+          )}
+          {shown && (
+            <div role="status" className="pointer-events-none absolute left-2 top-2 max-w-xs rounded-md bg-navy p-3 text-sm text-white shadow-lg">
+              <strong>{shown.visits}</strong> {t.visits}
+              {shown.names.slice(0, 6).map((name) => <span key={name} className="block">{name}</span>)}
+              {shown.names.length > 6 && <span className="block">+{shown.names.length - 6}</span>}
+            </div>
+          )}
+        </div>
+
+        <div className="min-w-0">
+          <h4 className="font-bold">{t.countries}</h4>
+          <ul className="mt-1 max-h-48 overflow-y-auto text-sm">
+            {data.countries.map((c) => (
+              <li key={c.label} className="relative flex items-center gap-2 py-1">
+                <span className="grow-x absolute inset-y-0 left-0 rounded bg-brand/10" style={{ width: `${(c.visits / top) * 100}%` }} />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {c.flag && <img src={c.flag} alt="" width={18} height={12} className="relative" />}
+                <span className="relative grow">{c.label}</span>
+                <span className="relative font-semibold tabular-nums">{c.visits}</span>
+                <span className="relative w-20 text-right text-muted tabular-nums">{c.visitors} {t.visitors}</span>
+              </li>
+            ))}
+          </ul>
+          <h4 className="mt-3 font-bold">{t.places}</h4>
+          <ul className="mt-1 max-h-64 overflow-y-auto text-sm">
+            {data.places.slice(0, all ? 300 : 15).map((p) => (
+              <li key={p.label}>
+                <button type="button" className="flex w-full cursor-pointer items-center gap-2 rounded px-1 py-1 text-left hover:bg-mist" onClick={() => focus(p)}>
+                  <span className="grow">{p.label}</span>
+                  <span className="font-semibold tabular-nums">{p.visits}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {!all && data.places.length > 15 && <button type="button" className="mt-1 cursor-pointer text-sm underline" onClick={() => setAll(true)}>{t.more} ({data.places.length - 15})</button>}
+        </div>
+      </div>
+      <p className="mt-3 text-xs text-muted">
+        {data.unknown > 0 && <>{t.unknown}: {data.unknown}. </>}
+        {t.credit} <a href="https://db-ip.com" target="_blank" rel="noreferrer" className="underline">IP Geolocation by DB-IP</a>.
+      </p>
+    </section>
+  );
+}

@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isLocale } from "@/i18n/config";
-import { recordEvent } from "@/lib/analytics";
+import { recordEvent } from "@/modules/analytics/server/analytics";
 import { brevoConfig, saveLead } from "@/lib/brevo";
-import { clientIp, createLimiter } from "@/lib/rate-limit";
+import { clientIp, createLimiter } from "@/modules/analytics/server/rate-limit";
 
 // Basic abuse protection: a few requests per visitor.
 const isRateLimited = createLimiter(5, 10 * 60 * 1000);
