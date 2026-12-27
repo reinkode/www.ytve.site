@@ -1,4 +1,6 @@
 import type { Ranking } from "@/lib/report";
+import { Icon, ValueIcon, type Glyph, type Kind } from "./icons";
+import { CountUp } from "./visuals";
 
 export type Tip = { title: string; rows: [string, string][] };
 
@@ -16,54 +18,53 @@ export function InfoTip({ tip }: { tip: Tip }) {
   );
 }
 
-export function Stat({ label, value, tip }: { label: string; value: string; tip: Tip }) {
+export function Stat({ label, value, tip, icon, suffix = "", previous, previousLabel }: {
+  label: string; value: number | string; tip: Tip; icon: Glyph; suffix?: string; previous?: number; previousLabel?: string;
+}) {
+  // A change is only meaningful against a previous period that had something.
+  const change = typeof value === "number" && previous ? Math.round(((value - previous) / previous) * 100) : null;
   return (
-    <div className="relative rounded-lg border border-navy/10 bg-white p-4">
-      <p className="text-base text-muted">{label}<InfoTip tip={tip} /></p>
-      <p className="mt-1 text-3xl font-semibold">{value}</p>
+    <div className="rise relative rounded-2xl border border-navy/10 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+      <span className="inline-flex rounded-xl bg-brand/10 p-2 text-brand"><Icon name={icon} className="size-5" /></span>
+      <p className="mt-2 text-base leading-tight text-muted">{label}<InfoTip tip={tip} /></p>
+      <p className="mt-1 text-3xl font-semibold">{typeof value === "number" ? <CountUp value={value} /> : value}{suffix}</p>
+      {change !== null && (
+        <p className={`mt-1 text-sm font-semibold ${change > 0 ? "text-[#006300]" : change < 0 ? "text-brand" : "text-muted"}`}>
+          {change > 0 ? "▲ +" : change < 0 ? "▼ " : "= "}{change}% <span className="font-normal text-muted">{previousLabel}</span>
+        </p>
+      )}
     </div>
   );
 }
 
-/** One series, so no legend: the card title names it. Hover or focus a column for its value. */
-export function DailyChart({ data, unit }: { data: { day: string; views: number }[]; unit: string }) {
-  const max = Math.max(1, ...data.map((d) => d.views));
-  return (
-    <div className="mt-6">
-      <p className="text-sm text-muted">{max.toLocaleString("en")}</p>
-      <div className={`flex h-48 items-end ${data.length > 90 ? "gap-0" : "gap-0.5"} border-y border-t-navy/10 border-b-navy/40`}>
-        {data.map((d, i) => (
-          <div key={d.day} tabIndex={0} aria-label={`${d.day}: ${d.views} ${unit}`} className="group relative flex h-full flex-1 items-end justify-center">
-            <div className="w-full max-w-6 rounded-t bg-brand group-hover:bg-brand-dark" style={{ height: `${(d.views / max) * 100}%` }} />
-            <div className={`pointer-events-none absolute top-0 z-10 hidden whitespace-nowrap rounded-md bg-navy px-2 py-1 text-sm text-white group-hover:block group-focus:block ${i > data.length / 2 ? "right-0" : "left-0"}`}>
-              <strong>{d.views}</strong> {unit} · {d.day}
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="mt-1 flex justify-between text-sm text-muted"><span>{data[0].day}</span><span>{data.at(-1)!.day}</span></div>
-    </div>
-  );
-}
-
-export function RankingCard({ title, data, empty, href, tip }: { title: string; data: Ranking; empty: string; href?: (label: string) => string; tip: Tip }) {
+export function RankingCard({ title, data, empty, href, tip, kind, titleKind }: {
+  title: string; data: Ranking; empty: string; href?: (label: string) => string; tip: Tip; kind?: Kind; titleKind?: string;
+}) {
   const max = Math.max(1, ...data.map((d) => d.value));
+  const total = data.reduce((sum, d) => sum + d.value, 0);
+  // Percentages only when the list is complete, so they add up to 100%.
+  const complete = data.length < 8;
   return (
-    <section className="relative rounded-lg border border-navy/10 bg-white p-5">
-      <h2 className="text-2xl font-bold">{title}<InfoTip tip={tip} /></h2>
+    <section className="rise relative rounded-2xl border border-navy/10 bg-white p-5 shadow-sm transition hover:shadow-md">
+      <h2 className="flex items-center gap-2 text-2xl font-bold">
+        {titleKind && <ValueIcon kind="param" value={titleKind} />}
+        <span>{title}<InfoTip tip={tip} /></span>
+      </h2>
       {data.length === 0 && <p className="mt-3 text-muted">{empty}</p>}
-      <ul className="mt-3 grid gap-3 text-base">
+      <ul className="mt-3 grid gap-1.5 text-base">
         {data.map((d) => (
-          <li key={d.label}>
-            <div className="flex justify-between gap-3">
+          <li key={d.label} className="group/row relative overflow-hidden rounded-lg">
+            <div className="grow-x absolute inset-y-0 left-0 rounded-lg border-l-4 border-brand bg-brand/10 transition-colors group-hover/row:bg-brand/20" style={{ width: `${(d.value / max) * 100}%` }} />
+            <div className="relative flex items-center gap-2 py-1.5 pl-3 pr-2">
+              {kind && <ValueIcon kind={kind} value={d.label} />}
               {href ? (
-                <a href={href(d.label)} className="truncate underline underline-offset-4 hover:text-brand" title={d.label}>{d.label}</a>
+                <a href={href(d.label)} className="truncate hover:text-brand hover:underline" title={d.label}>{d.label}</a>
               ) : (
                 <span className="truncate" title={d.label}>{d.label}</span>
               )}
-              <span className="tabular-nums">{d.value.toLocaleString("en")}</span>
+              <span className="ml-auto pl-2 font-semibold tabular-nums">{d.value.toLocaleString("en")}</span>
+              {complete && <span className="w-11 text-right text-sm tabular-nums text-muted">{Math.round((d.value / total) * 100)}%</span>}
             </div>
-            <div className="mt-1 h-2 rounded-r bg-brand" style={{ width: `${(d.value / max) * 100}%` }} />
           </li>
         ))}
       </ul>

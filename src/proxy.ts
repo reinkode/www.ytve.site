@@ -3,6 +3,7 @@ import { site } from "@/content/site";
 import { isLocale, localeCookie, matchLocale } from "@/i18n/config";
 import { normalizePath } from "@/lib/address";
 import { recordEvent } from "@/lib/analytics";
+import { recordRobot } from "@/lib/robots";
 
 const outbound: Record<string, string> = { "/youtube": site.channel, "/subscribe": site.subscribe };
 const sections = ["/method", "/videos", "/services", "/about"];
@@ -12,14 +13,22 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
   const { pathname, search } = request.nextUrl;
   const path = normalizePath(pathname);
 
+  // Crawlers ask for these files; they are served as usual.
+  if (path === "/robots.txt" || path === "/sitemap.xml") {
+    event.waitUntil(recordRobot(request.headers, pathname, search));
+    return;
+  }
+
   // These leave the site, so the visit has to be counted here.
   if (outbound[path]) {
     event.waitUntil(recordEvent(request.headers, "view", { path, query: search }));
+    event.waitUntil(recordRobot(request.headers, pathname, search));
     return NextResponse.redirect(outbound[path], 307);
   }
 
   const first = pathname.split("/")[1];
   if (isLocale(first)) {
+    event.waitUntil(recordRobot(request.headers, pathname, search));
     if (!sections.includes(path)) return;
     const url = request.nextUrl.clone();
     url.pathname = `/${first}/`;
@@ -40,5 +49,5 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
 
 export const config = {
   // Skip Next.js internals, the API, the dashboard and files with an extension.
-  matcher: ["/((?!_next/|api/|dashboard|.*\\..*).*)"],
+  matcher: ["/((?!_next/|api/|dashboard|.*\\..*).*)", "/robots.txt", "/sitemap.xml"],
 };

@@ -121,6 +121,26 @@ const entries: Record<string, Record<Locale, Info>> = {
     en: ["Leads divided by visitors.", "Shows how well the site turns visits into contacts.", "Calculated from the two figures."],
     es: ["Contactos divididos entre visitantes.", "Indica qué tan bien la web convierte visitas en contactos.", "Se calcula con esas dos cifras."],
   },
+  uniqueShare: {
+    en: ["Unique human visitors divided by human page views.", "Near 100% means one page each; lower means people return or see more.", "Calculated from those two figures."],
+    es: ["Visitantes humanos únicos entre las páginas vistas por personas.", "Cerca del 100% es una página por persona; menos indica que vuelven o ven más.", "Se calcula con esas dos cifras."],
+  },
+  allVisits: {
+    en: ["Human page views plus robot requests.", "Shows the real load on your site.", "Adds both records."],
+    es: ["Páginas vistas por personas más peticiones de robots.", "Muestra el tráfico real que recibe la web.", "Suma ambos registros."],
+  },
+  humanShare: {
+    en: ["Part of all visits made by people.", "Tells how much of the traffic is audience.", "Human views divided by all visits."],
+    es: ["Parte de las visitas hechas por personas.", "Indica cuánto del tráfico es audiencia.", "Visitas humanas entre el total."],
+  },
+  robotShare: {
+    en: ["Part of all visits made by robots.", "A high value is normal on a new site.", "Robot requests divided by all visits."],
+    es: ["Parte de las visitas hechas por robots.", "Un valor alto es normal en una web nueva.", "Peticiones de robots entre el total."],
+  },
+  robots: {
+    en: ["Programs that visit: search engines, link previews, tools.", "Shows who indexes or previews your site.", "Recognised by their identification; one posing as a browser goes unnoticed. Kept 90 days."],
+    es: ["Programas que visitan: buscadores, vistas previas de enlaces, herramientas.", "Muestra quién indexa o previsualiza tu web.", "Se reconocen por su identificación; uno que finja ser un navegador pasa inadvertido. Se guardan 90 días."],
+  },
   daily: {
     en: ["Page views on each day.", "Shows peaks after you publish or promote something.", "Grouped by UTC date."],
     es: ["Páginas vistas cada día.", "Muestra los picos tras publicar o promocionar algo.", "Agrupadas por fecha UTC."],

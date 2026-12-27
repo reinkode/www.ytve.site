@@ -11,7 +11,7 @@ type EventData = Partial<Record<"path" | "lang" | "referrer" | "query", unknown>
 
 export const clean = (value: unknown, max = 100) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
-const BOTS = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|curl|wget|python|headless|monitor|lighthouse/i;
+export const BOTS = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|curl|wget|python|headless|monitor|lighthouse/i;
 
 export function device(ua: string) {
   if (/ipad|tablet|(android(?!.*mobile))/i.test(ua)) return "tablet";

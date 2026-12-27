@@ -76,6 +76,18 @@ export async function getLive(filter: Filter = {}) {
 
 export type Live = Awaited<ReturnType<typeof getLive>>;
 
+/** The same totals for the period just before, so the dashboard can show the change. */
+async function previousTotals(range: Range, length: number, filter: Filter) {
+  const start = dayOf(Date.parse(range.from) - length * DAY);
+  const stored = await db(`SELECT * FROM events WHERE day >= ? AND day < ? ORDER BY id DESC LIMIT ${LIMIT}`, [start, range.from]);
+  const rows = stored.filter((row) => !isRobot(row)).map((row) => ({ ...row, path: normalizePath(String(row.path)) }) as Row);
+  const views = rows.filter((row) => row.type === "view" && matches(row, filter));
+  const visitors = new Set(views.map((row) => String(row.visitor)));
+  const filtered = Boolean(filter.path || filter.param || filter.ip);
+  const count = (type: string) => rows.filter((row) => row.type === type && (!filtered || visitors.has(String(row.visitor)))).length;
+  return { views: views.length, visitors: visitors.size, subscribe: count("subscribe"), video: count("video"), leads: count("lead") };
+}
+
 export async function getReport(range: Range, filter: Filter = {}) {
   const length = Math.round((Date.parse(range.to) - Date.parse(range.from)) / DAY) + 1;
   const dates = Array.from({ length }, (_, i) => dayOf(Date.parse(range.from) + i * DAY));
@@ -99,6 +111,17 @@ export async function getReport(range: Range, filter: Filter = {}) {
   const sourceOf = (visitor: string) => origin.get(visitor) ?? "(direct)";
 
   const params = views.map(paramsOf);
+
+  // Robots have no visitor or parameters, so a parameter filter leaves none.
+  const robotRows = filter.param
+    ? []
+    : (await db(`SELECT created_at, name, path, ip FROM robots WHERE day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, [range.from, range.to]))
+        .filter((row) => (!filter.path || row.path === filter.path) && (!filter.ip || row.ip === filter.ip));
+  const robots = {
+    views: robotRows.length,
+    names: ranking(robotRows.map((row) => String(row.name)), 20),
+    latest: robotRows.slice(0, 100).map((row) => ({ at: String(row.created_at), name: String(row.name), path: String(row.path), ip: String(row.ip) })),
+  };
   const paramCard = (key: string) => ({ key, data: ranking(params.map((p) => p[key] ?? "")) });
   const otherKeys = ranking(params.flatMap((p) => Object.keys(p).filter((key) => !utmKeys.includes(key))), 12);
 
@@ -110,6 +133,8 @@ export async function getReport(range: Range, filter: Filter = {}) {
 
   return {
     truncated: stored.length === LIMIT,
+    robots,
+    previous: await previousTotals(range, length, filter),
     totals: {
       views: views.length,
       visitors: visitors.size,
@@ -136,7 +161,11 @@ export async function getReport(range: Range, filter: Filter = {}) {
 
 /** Deletes every record of one address (in both languages), or all of them when no path is given. */
 export async function deleteStatistics(path?: string) {
-  if (!path) return void (await db("DELETE FROM events"));
+  if (!path) {
+    await db("DELETE FROM robots");
+    return void (await db("DELETE FROM events"));
+  }
+  await db("DELETE FROM robots WHERE path = ?", [path]);
   const stored = await db("SELECT DISTINCT path FROM events");
   for (const row of stored) {
     if (normalizePath(String(row.path)) === path) await db("DELETE FROM events WHERE path = ?", [String(row.path)]);

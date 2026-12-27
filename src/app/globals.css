@@ -35,3 +35,11 @@ body { @apply bg-white text-navy font-sans text-lg leading-relaxed antialiased; 
   html { scroll-behavior: auto; }
   .arrow { animation: none; stroke-dashoffset: 0; }
 }
+
+/* Dashboard motion */
+@media (prefers-reduced-motion: no-preference) {
+  .rise { animation: rise 0.45s ease-out both; }
+  .grow-x { animation: grow-x 0.7s ease-out both; transform-origin: left; }
+}
+@keyframes rise { from { transform: translateY(8px); } }
+@keyframes grow-x { from { transform: scaleX(0); } }

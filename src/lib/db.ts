@@ -31,6 +31,10 @@ async function connect(): Promise<Query> {
   await query(`CREATE TABLE IF NOT EXISTS access (
     id ${autoId}, created_at VARCHAR(24) NOT NULL, outcome VARCHAR(8) NOT NULL,
     device VARCHAR(16) NOT NULL, browser VARCHAR(16) NOT NULL)`);
+  await query(`CREATE TABLE IF NOT EXISTS robots (
+    id ${autoId}, day CHAR(10) NOT NULL, created_at VARCHAR(24) NOT NULL, name VARCHAR(32) NOT NULL,
+    path VARCHAR(200) NOT NULL, ip VARCHAR(45) NOT NULL)`);
+  await query("CREATE INDEX robots_day ON robots (day)").catch(() => {});
   // MySQL has no "IF NOT EXISTS" for indexes; an existing one is fine.
   await query("CREATE INDEX events_day ON events (day)").catch(() => {});
   // Added after the first release; fails harmlessly when the column is already there.
