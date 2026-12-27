@@ -18,8 +18,8 @@ export function InfoTip({ tip }: { tip: Tip }) {
   );
 }
 
-export function Stat({ label, value, tip, icon, suffix = "", previous, previousLabel }: {
-  label: string; value: number | string; tip: Tip; icon: Glyph; suffix?: string; previous?: number; previousLabel?: string;
+export function Stat({ label, value, tip, icon, suffix = "", previous, previousLabel, withBots, withBotsLabel }: {
+  label: string; value: number | string; tip: Tip; icon: Glyph; suffix?: string; previous?: number; previousLabel?: string; withBots: number | string; withBotsLabel: string;
 }) {
   // A change is only meaningful against a previous period that had something.
   const change = typeof value === "number" && previous ? Math.round(((value - previous) / previous) * 100) : null;
@@ -27,7 +27,14 @@ export function Stat({ label, value, tip, icon, suffix = "", previous, previousL
     <div className="rise relative rounded-2xl border border-navy/10 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
       <span className="inline-flex rounded-xl bg-brand/10 p-2 text-brand"><Icon name={icon} className="size-5" /></span>
       <p className="mt-2 text-base leading-tight text-muted">{label}<InfoTip tip={tip} /></p>
-      <p className="mt-1 text-3xl font-semibold">{typeof value === "number" ? <CountUp value={value} /> : value}{suffix}</p>
+      <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+        <p className="text-3xl font-semibold">{typeof value === "number" ? <CountUp value={value} /> : value}{suffix}</p>
+        <p className="flex items-center gap-1 text-sm text-muted" title={withBotsLabel}>
+          <Icon name="robot" className="size-3.5" />
+          <span className="sr-only">{withBotsLabel}: </span>
+          {typeof withBots === "number" ? withBots.toLocaleString("en") : withBots}
+        </p>
+      </div>
       {change !== null && (
         <p className={`mt-1 text-sm font-semibold ${change > 0 ? "text-[#006300]" : change < 0 ? "text-brand" : "text-muted"}`}>
           {change > 0 ? "▲ +" : change < 0 ? "▼ " : "= "}{change}% <span className="font-normal text-muted">{previousLabel}</span>

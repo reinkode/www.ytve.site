@@ -117,10 +117,14 @@ export async function getReport(range: Range, filter: Filter = {}) {
   // Robots have no visitor or parameters, so a parameter filter leaves none.
   const robotRows = filter.param
     ? []
-    : (await db(`SELECT created_at, name, path, ip FROM robots WHERE day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, [range.from, range.to]))
+    : (await db(`SELECT day, created_at, name, path, ip FROM robots WHERE day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, [range.from, range.to]))
         .filter((row) => (!filter.path || row.path === filter.path) && (!filter.ip || row.ip === filter.ip));
   const robots = {
     views: robotRows.length,
+    // A robot agent is one robot from one address on one day, like a visitor.
+    agents: new Set(robotRows.map((row) => `${row.day}|${row.name}|${row.ip}`)).size,
+    // Addresses used by people or robots, each counted once.
+    allIps: uniqueIps([...views, ...robotRows]),
     names: ranking(robotRows.map((row) => String(row.name)), 20),
     latest: robotRows.slice(0, 100).map((row) => ({ at: String(row.created_at), name: String(row.name), path: String(row.path), ip: String(row.ip) })),
   };
