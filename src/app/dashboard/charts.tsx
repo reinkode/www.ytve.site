@@ -15,7 +15,7 @@ export function DailyChart({ data, unit }: { data: { day: string; views: number 
   return (
     <div className="mt-6">
       <p className="text-sm text-muted">{max.toLocaleString("en")}</p>
-      <div className="flex h-48 items-end gap-0.5 border-y border-t-navy/10 border-b-navy/40">
+      <div className={`flex h-48 items-end ${data.length > 90 ? "gap-0" : "gap-0.5"} border-y border-t-navy/10 border-b-navy/40`}>
         {data.map((d, i) => (
           <div key={d.day} tabIndex={0} aria-label={`${d.day}: ${d.views} ${unit}`} className="group relative flex h-full flex-1 items-end justify-center">
             <div className="w-full max-w-6 rounded-t bg-brand group-hover:bg-brand-dark" style={{ height: `${(d.views / max) * 100}%` }} />

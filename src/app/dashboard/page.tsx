@@ -1,10 +1,11 @@
 import { isPasswordConfigured, isSignedIn } from "@/lib/auth";
 import { normalizePath } from "@/lib/address";
 import { isDatabaseConfigured } from "@/lib/db";
-import { getReport, type Filter } from "@/lib/report";
+import { customRange, getReport, lastDays, type Filter } from "@/lib/report";
 import { login, logout, removeStatistics } from "./actions";
 import { DailyChart, RankingCard, Stat } from "./charts";
 import { DeleteButton, LanguageButton, MarkOwner } from "./controls";
+import { LivePanel } from "./live";
 import { getLocale } from "./locale";
 import { text } from "./text";
 
@@ -15,7 +16,7 @@ const field = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2
 const card = "rounded-lg border border-navy/10 bg-white p-5";
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { days: rawDays, error, deleted, path: rawPath, param, value } = await searchParams;
+  const { days: rawDays, error, deleted, path: rawPath, param, value, from, to } = await searchParams;
   const locale = await getLocale();
   const t = text[locale];
 
@@ -46,23 +47,29 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   }
 
   const days = ranges.includes(Number(rawDays)) ? Number(rawDays) : 30;
+  const custom = customRange(from, to);
+  const range = custom ?? lastDays(days);
+  const period: Record<string, string> = custom ? custom : { days: String(days) };
   const filter: Filter = {
     path: rawPath ? normalizePath(rawPath) : undefined,
     param: param && value ? param : undefined,
     value: param && value ? value : undefined,
   };
-  const report = await getReport(days, filter).catch((e) => {
+  const report = await getReport(range, filter).catch((e) => {
     console.error("Dashboard error:", e instanceof Error ? e.message : e);
     return null;
   });
   if (!report) return <main className="container-page py-16"><p role="alert">{t.databaseError}</p></main>;
   const { totals } = report;
   const number = (n: number) => n.toLocaleString("en");
-  const link = (next: Filter, range = days) => {
-    const query = new URLSearchParams({ days: String(range) });
+  const link = (next: Filter, when = period) => {
+    const query = new URLSearchParams(when);
     for (const [key, val] of Object.entries(next)) if (val) query.set(key, val);
     return `/dashboard/?${query}`;
   };
+  const filterQuery = new URLSearchParams(Object.entries(filter).filter((entry): entry is [string, string] => Boolean(entry[1])));
+  const hidden = (values: Record<string, string>) => Object.entries(values).map(([name, val]) => <input key={name} type="hidden" name={name} value={val} />);
+  const today = lastDays(1).to;
   const byParam = (key: string) => (label: string) => link({ ...filter, param: key, value: label });
   const rankings = [
     [t.sources, report.sources], [t.referrers, report.referrers], [t.leadSources, report.leadSources],
@@ -87,14 +94,20 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <div className="mt-6 flex flex-wrap items-end gap-3 text-base">
         <nav className="flex flex-wrap gap-2">
           {ranges.map((r) => (
-            <a key={r} href={link(filter, r)} aria-current={r === days ? "page" : undefined}
+            <a key={r} href={link(filter, { days: String(r) })} aria-current={!custom && r === days ? "page" : undefined}
               className="rounded-md border border-navy/20 bg-white px-3 py-2 aria-[current=page]:bg-navy aria-[current=page]:text-white">
               {t.range.replace("{days}", String(r))}
             </a>
           ))}
         </nav>
+        <form key={`${range.from}-${range.to}`} action="/dashboard/" method="get" className="flex flex-wrap items-end gap-2">
+          {hidden(Object.fromEntries(filterQuery))}
+          <label>{t.from}<input type="date" name="from" required max={today} defaultValue={range.from} className={field} /></label>
+          <label>{t.to}<input type="date" name="to" required max={today} defaultValue={range.to} className={field} /></label>
+          <button type="submit" className="cursor-pointer rounded-md bg-navy px-4 py-2 text-white">{t.showRange}</button>
+        </form>
         <form action="/dashboard/" method="get" className="flex items-end gap-2">
-          <input type="hidden" name="days" value={days} />
+          {hidden(period)}
           <label>{t.filterAddress}
             <input key={filter.path ?? ""} name="path" list="addresses" defaultValue={filter.path} placeholder="/prueba" className={field} />
           </label>
@@ -109,6 +122,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <span className="block text-muted">{t.filterNote}</span>
         </p>
       )}
+
+      <LivePanel key={filterQuery.toString()} query={filterQuery.toString()} t={t} />
 
       <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
         <Stat label={t.visitors} value={number(totals.visitors)} />

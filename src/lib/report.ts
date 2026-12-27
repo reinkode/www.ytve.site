@@ -23,16 +23,65 @@ function paramsOf(row: Row): Params {
   }
 }
 
-export async function getReport(days: number, filter: Filter = {}) {
-  const dates = Array.from({ length: days }, (_, i) => new Date(Date.now() - (days - 1 - i) * 86_400_000).toISOString().slice(0, 10));
-  const stored = await db(`SELECT * FROM events WHERE day >= ? ORDER BY id DESC LIMIT ${LIMIT}`, [dates[0]]);
+export type Range = { from: string; to: string };
+
+const DAY = 86_400_000;
+const MAX_DAYS = 366;
+const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
+const timeOf = (day?: string) => (day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? Date.parse(day) : NaN);
+
+export const lastDays = (days: number): Range => ({ from: dayOf(Date.now() - (days - 1) * DAY), to: dayOf(Date.now()) });
+
+/** A valid range from two dates typed by the user (either order), or nothing. */
+export function customRange(from?: string, to?: string): Range | undefined {
+  const a = timeOf(from);
+  const b = timeOf(to);
+  if (Number.isNaN(a) || Number.isNaN(b)) return;
+  const end = Math.min(Math.max(a, b), Date.now());
+  const start = Math.max(Math.min(a, b, end), end - (MAX_DAYS - 1) * DAY);
+  return { from: dayOf(start), to: dayOf(end) };
+}
+
+const matches = (row: Row, filter: Filter) =>
+  (!filter.path || row.path === filter.path) && (!filter.param || paramsOf(row)[filter.param] === filter.value);
+
+/** Activity of the last 30 minutes. */
+export async function getLive(filter: Filter = {}) {
+  const now = Date.now();
+  const since = new Date(now - 30 * 60_000).toISOString();
+  const stored = await db("SELECT * FROM events WHERE day >= ? AND created_at >= ? ORDER BY id DESC LIMIT 5000", [since.slice(0, 10), since]);
+  const views = stored
+    .filter((row) => row.type === "view")
+    .map((row) => ({ ...row, path: normalizePath(String(row.path)) }) as Row)
+    .filter((row) => matches(row, filter));
+  const age = (row: Row) => Math.max(0, Math.floor((now - Date.parse(String(row.created_at))) / 60_000));
+  const minutes = Array<number>(30).fill(0);
+  for (const row of views) if (age(row) < 30) minutes[29 - age(row)]++;
+
+  return {
+    active: new Set(views.filter((row) => age(row) < 5).map((row) => row.visitor)).size,
+    views: views.length,
+    minutes,
+    latest: views.slice(0, 10).map((row) => ({
+      at: String(row.created_at),
+      path: String(row.path),
+      source: String(row.source || row.referrer || "(direct)"),
+      device: String(row.device),
+    })),
+  };
+}
+
+export type Live = Awaited<ReturnType<typeof getLive>>;
+
+export async function getReport(range: Range, filter: Filter = {}) {
+  const length = Math.round((Date.parse(range.to) - Date.parse(range.from)) / DAY) + 1;
+  const dates = Array.from({ length }, (_, i) => dayOf(Date.parse(range.from) + i * DAY));
+  const stored = await db(`SELECT * FROM events WHERE day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, [range.from, range.to]);
   const rows = stored.map((row) => ({ ...row, path: normalizePath(String(row.path)) }) as Row);
   const allViews = rows.filter((row) => row.type === "view");
 
   const filtered = Boolean(filter.path || filter.param);
-  const views = allViews.filter(
-    (row) => (!filter.path || row.path === filter.path) && (!filter.param || paramsOf(row)[filter.param] === filter.value),
-  );
+  const views = allViews.filter((row) => matches(row, filter));
   // With a filter, actions count when they come from the visitors who arrived that way.
   const visitors = new Set(views.map((row) => String(row.visitor)));
   const of = (type: string) => rows.filter((row) => row.type === type && (!filtered || visitors.has(String(row.visitor))));
