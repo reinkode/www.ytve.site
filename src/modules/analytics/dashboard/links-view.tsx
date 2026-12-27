@@ -13,13 +13,13 @@ import { TrendChart } from "./visuals";
 
 const card = "relative rounded-2xl border border-navy/10 bg-white p-5 shadow-sm";
 
-export async function LinksView({ locale, params, showIps }: { locale: Locale; params: Record<string, string | undefined>; showIps: boolean }) {
+export async function LinksView({ locale, params, showIps, canEdit }: { locale: Locale; params: Record<string, string | undefined>; showIps: boolean; canEdit: boolean }) {
   const t = linksText[locale];
   const days = [7, 30, 90].includes(Number(params.days)) ? Number(params.days) : 30;
   const links = await listShortlinks();
   const selected = links.find((l) => l.slug === params.link)?.slug;
-  const editing = links.find((l) => l.slug === params.edit);
-  const template = links.find((l) => l.slug === params.copy);
+  const editing = canEdit ? links.find((l) => l.slug === params.edit) : undefined;
+  const template = canEdit ? links.find((l) => l.slug === params.copy) : undefined;
   const report = await getLinkReport(lastDays(days), links.map((l) => l.slug), selected);
   const expired = new Set((await Promise.all(links.map(async (l) => ((await isExpired(l)) ? l.slug : "")))).filter(Boolean));
   const href = (extra: Record<string, string>) => `/dashboard/?${new URLSearchParams({ view: "links", days: String(days), ...extra })}`;
@@ -41,7 +41,7 @@ export async function LinksView({ locale, params, showIps }: { locale: Locale; p
       {params.error && t.errors[params.error] && <p role="alert" className="mt-2 text-brand">{t.errors[params.error]}</p>}
 
       <AutoRefresh />
-      <LinkManager locale={locale} base={href({})} editing={editing} template={template} failed={Boolean(params.error)} selected={selected}
+      <LinkManager locale={locale} canEdit={canEdit} base={href({})} editing={editing} template={template} failed={Boolean(params.error)} selected={selected}
         folders={[...new Set(links.map((l) => l.folder).filter(Boolean))].sort()}
         tags={[...new Set(links.flatMap((l) => l.tags.split(",")).filter(Boolean))].sort()}
         links={links.map((link) => ({ ...link, clicks: report.perLink.get(link.slug) ?? 0, expired: expired.has(link.slug), target: targetUrl(link) }))} />

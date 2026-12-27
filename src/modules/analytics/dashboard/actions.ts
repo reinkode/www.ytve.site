@@ -3,7 +3,9 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { recordAccess } from "../server/access";
 import { normalizePath } from "../server/address";
-import { isSignedIn, signIn, signOut } from "../server/auth";
+import { changeOwnPassword, currentAccount, isAllowed, MIN_PASSWORD, signIn, signOut } from "../server/auth";
+import { createUser, deleteUser, findUser, isUsername, updateUser } from "../server/users";
+import { isRole } from "../shared/roles";
 import { clientIp, createLimiter } from "../server/rate-limit";
 import { deleteStatistics } from "../server/report";
 import { deleteShortlink, resetShortlink, setShortlinkEnabled, findShortlink, isDestination, isReserved, isSlug, randomSlug, redirectTypes, saveShortlink } from "../server/shortlinks";
@@ -11,6 +13,8 @@ import { deleteShortlink, resetShortlink, setShortlinkEnabled, findShortlink, is
 const tooManyFromIp = createLimiter(5, 15 * 60 * 1000);
 // The IP header can be forged, so failed attempts are also capped globally.
 const tooManyOverall = createLimiter(30, 15 * 60 * 1000);
+// Its own count: changing a password must not use up the sign-in attempts.
+const tooManyChanges = createLimiter(8, 15 * 60 * 1000);
 
 export async function login(form: FormData) {
   const request = await headers();
@@ -18,11 +22,13 @@ export async function login(form: FormData) {
     await recordAccess(request, "locked");
     redirect("/dashboard/?error=locked");
   }
-  if (!(await signIn(String(form.get("password") ?? "")))) {
-    await recordAccess(request, "wrong");
+  const username = String(form.get("username") ?? "").trim().toLowerCase().slice(0, 40);
+  const account = await signIn(username, String(form.get("password") ?? "").slice(0, 200));
+  if (!account) {
+    await recordAccess(request, "wrong", username);
     redirect("/dashboard/?error=password");
   }
-  await recordAccess(request, "ok");
+  await recordAccess(request, "ok", account.name);
   redirect("/dashboard/");
 }
 
@@ -32,11 +38,11 @@ export async function logout() {
 }
 
 export async function removeStatistics(form: FormData) {
-  if (!(await isSignedIn())) redirect("/dashboard/");
+  if (!(await isAllowed("edit"))) redirect("/dashboard/");
   const path = String(form.get("path") ?? "");
   // Deleting everything must be asked for explicitly, never by a missing field.
   if (path) await deleteStatistics(normalizePath(path));
-  else if (form.get("all") === "yes") await deleteStatistics();
+  else if (form.get("all") === "yes" && (await isAllowed("purge"))) await deleteStatistics();
   redirect("/dashboard/?days=30&deleted=1");
 }
 
@@ -55,7 +61,7 @@ function cleanParams(raw: string) {
 }
 
 export async function saveLink(form: FormData) {
-  if (!(await isSignedIn())) redirect("/dashboard/");
+  if (!(await isAllowed("edit"))) redirect("/dashboard/");
   const field = (name: string, max = 100) => String(form.get(name) ?? "").trim().slice(0, max);
   const existing = field("existing", 64);
   const old = existing ? await findShortlink(existing) : undefined;
@@ -84,19 +90,62 @@ export async function saveLink(form: FormData) {
 }
 
 export async function removeLink(form: FormData) {
-  if (!(await isSignedIn())) redirect("/dashboard/");
+  if (!(await isAllowed("edit"))) redirect("/dashboard/");
   await deleteShortlink(String(form.get("slug") ?? ""));
   redirect("/dashboard/?view=links");
 }
 
 export async function toggleLink(form: FormData) {
-  if (!(await isSignedIn())) redirect("/dashboard/");
+  if (!(await isAllowed("edit"))) redirect("/dashboard/");
   await setShortlinkEnabled(String(form.get("slug") ?? ""), form.get("enabled") === "1");
   redirect("/dashboard/?view=links");
 }
 
 export async function resetLink(form: FormData) {
-  if (!(await isSignedIn())) redirect("/dashboard/");
+  if (!(await isAllowed("edit"))) redirect("/dashboard/");
   await resetShortlink(String(form.get("slug") ?? ""));
   redirect("/dashboard/?view=links");
+}
+
+export async function addUser(form: FormData) {
+  if (!(await isAllowed("users"))) redirect("/dashboard/");
+  const username = String(form.get("username") ?? "").trim().toLowerCase();
+  const password = String(form.get("password") ?? "");
+  const role = String(form.get("role") ?? "");
+  if (!isUsername(username) || password.length < MIN_PASSWORD || password.length > 200 || !isRole(role)) redirect("/dashboard/?view=config&error=invalid");
+  if (await findUser(username)) redirect("/dashboard/?view=config&error=taken");
+  await createUser(username, password, role);
+  redirect("/dashboard/?view=config");
+}
+
+export async function changeUser(form: FormData) {
+  if (!(await isAllowed("users"))) redirect("/dashboard/");
+  const username = String(form.get("username") ?? "");
+  const password = String(form.get("password") ?? "");
+  const role = String(form.get("role") ?? "");
+  // The owner is only changed from its own profile.
+  if (username === "admin") redirect("/dashboard/?view=config");
+  if (!isRole(role) || (password && (password.length < MIN_PASSWORD || password.length > 200))) redirect("/dashboard/?view=config&error=invalid");
+  await updateUser(username, role, Boolean(form.get("enabled")), password || undefined);
+  redirect("/dashboard/?view=config");
+}
+
+export async function removeUser(form: FormData) {
+  if (!(await isAllowed("users"))) redirect("/dashboard/");
+  const username = String(form.get("username") ?? "");
+  if (username !== "admin") await deleteUser(username);
+  redirect("/dashboard/?view=config");
+}
+
+export async function changePassword(form: FormData) {
+  const account = await currentAccount();
+  if (!account) redirect("/dashboard/");
+  const request = await headers();
+  // A session left open must not allow guessing the current password.
+  if (tooManyChanges(`${account.name}|${clientIp(request)}`)) redirect("/dashboard/?view=profile&error=locked");
+  const password = String(form.get("password") ?? "");
+  if (password.length < MIN_PASSWORD || password.length > 200) redirect("/dashboard/?view=profile&error=short");
+  if (password !== String(form.get("repeat") ?? "")) redirect("/dashboard/?view=profile&error=repeat");
+  if (!(await changeOwnPassword(String(form.get("current") ?? "").slice(0, 200), password))) redirect("/dashboard/?view=profile&error=current");
+  redirect("/dashboard/?view=profile&saved=1");
 }

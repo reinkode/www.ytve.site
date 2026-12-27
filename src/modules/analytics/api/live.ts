@@ -1,19 +1,24 @@
 import type { NextRequest } from "next/server";
 import { normalizePath } from "../server/address";
-import { isSignedIn } from "../server/auth";
+import { currentAccount } from "../server/auth";
+import { can } from "../shared/roles";
 import { getLive } from "../server/report";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  if (!(await isSignedIn())) return new Response(null, { status: 401 });
+  const account = await currentAccount();
+  if (!account) return new Response(null, { status: 401 });
+  // Addresses are never sent to a group that may not see them.
+  const ips = can(account.role, "ips");
   const query = request.nextUrl.searchParams;
   const path = query.get("path");
   const param = query.get("param");
   const value = query.get("value");
-  const ip = query.get("ip") ?? undefined;
+  const ip = (ips && query.get("ip")) || undefined;
   try {
     const live = await getLive({ ip, path: path ? normalizePath(path) : undefined, ...(param && value ? { param, value } : {}) });
+    if (!ips) for (const visit of live.latest) visit.ip = "";
     return Response.json(live, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("Live statistics error:", error instanceof Error ? error.message : error);

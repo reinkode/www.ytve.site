@@ -41,12 +41,16 @@ async function connect(): Promise<Query> {
     source VARCHAR(100) NOT NULL, medium VARCHAR(100) NOT NULL, campaign VARCHAR(100) NOT NULL,
     term VARCHAR(100) NOT NULL, content VARCHAR(100) NOT NULL, expires VARCHAR(10) NOT NULL,
     max_clicks INT NOT NULL, status INT NOT NULL, enabled INT NOT NULL, created_at VARCHAR(24) NOT NULL)`);
+  await query(`CREATE TABLE IF NOT EXISTS users (
+    username VARCHAR(40) PRIMARY KEY, password VARCHAR(200) NOT NULL, role VARCHAR(8) NOT NULL,
+    enabled INT NOT NULL, created_at VARCHAR(24) NOT NULL, envcheck VARCHAR(200) NOT NULL DEFAULT '')`);
   // MySQL has no "IF NOT EXISTS" for indexes; an existing one is fine.
   await query("CREATE INDEX events_day ON events (day)").catch(() => {});
   // Added after the first release; fails harmlessly when the column is already there.
   await query("ALTER TABLE events ADD COLUMN params VARCHAR(2000) NOT NULL DEFAULT ''").catch(() => {});
   await query("ALTER TABLE events ADD COLUMN ip VARCHAR(45) NOT NULL DEFAULT ''").catch(() => {});
   await query("ALTER TABLE access ADD COLUMN ip VARCHAR(45) NOT NULL DEFAULT ''").catch(() => {});
+  await query("ALTER TABLE access ADD COLUMN username VARCHAR(40) NOT NULL DEFAULT ''").catch(() => {});
   for (const column of ["folder VARCHAR(80)", "tags VARCHAR(300)", "params VARCHAR(1000)"])
     await query(`ALTER TABLE shortlinks ADD COLUMN ${column} NOT NULL DEFAULT ''`).catch(() => {});
   return query;

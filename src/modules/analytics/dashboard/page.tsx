@@ -1,4 +1,5 @@
-import { isPasswordConfigured, isSignedIn } from "../server/auth";
+import { currentAccount, isPasswordConfigured } from "../server/auth";
+import { can } from "../shared/roles";
 import { cookies, headers } from "next/headers";
 import { listAccess, recordAccess } from "../server/access";
 import { normalizePath } from "../server/address";
@@ -6,7 +7,7 @@ import { isDatabaseConfigured } from "../server/db";
 import { customRange, getReport, lastDays, type Filter } from "../server/report";
 import { login, logout, removeStatistics } from "./actions";
 import { InfoTip, RankingCard, Stat, type Tip } from "./charts";
-import { DeleteButton, EyeButton, LanguageButton, LocalTime, MarkOwner, RobotButton } from "./controls";
+import { DeleteButton, EyeButton, KeepSignedIn, LanguageButton, LocalTime, MarkOwner, RobotButton } from "./controls";
 import { LivePanel } from "./live";
 import { ValueIcon } from "./icons";
 import { locate } from "../server/geo";
@@ -18,6 +19,9 @@ import { Hint } from "./links-ui";
 import { LinksView } from "./links-view";
 import { getLocale } from "./locale";
 import { text } from "./text";
+import { ProfileView } from "./profile-view";
+import { usersText } from "./users-text";
+import { UsersView } from "./users-view";
 import { TrendChart } from "./visuals";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +33,6 @@ const card = "relative rounded-2xl border border-navy/10 bg-white p-5 shadow-sm"
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const query = await searchParams;
   const { days: rawDays, error, deleted, path: rawPath, param, value, from, to, view, ip } = query;
-  const accessLog = view === "access";
   const linksPage = view === "links";
   const locale = await getLocale();
   const t = text[locale];
@@ -44,7 +47,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     );
   }
 
-  if (!(await isSignedIn())) {
+  const account = await currentAccount();
+  if (!account) {
     return (
       <main className="container-page max-w-sm py-20">
         <div className="flex items-center justify-between">
@@ -52,6 +56,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <LanguageButton locale={locale} />
         </div>
         <form action={login} className="mt-8 grid gap-4">
+          <label>{usersText[locale].userField}<input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={40} className={field} /></label>
           <label>{t.password}<input name="password" type="password" required autoComplete="current-password" className={field} /></label>
           {error && <p role="alert" className="text-brand">{t.errors[error]}</p>}
           <button type="submit" className="btn btn-brand cursor-pointer">{t.signIn}</button>
@@ -60,22 +65,28 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     );
   }
 
-  await recordAccess(await headers(), "opened");
+  await recordAccess(await headers(), "opened", account.name);
+  // What this group may see and change. The actions check it again.
+  const canEdit = can(account.role, "edit");
+  const canSeeIps = can(account.role, "ips");
+  const accessLog = view === "access" && can(account.role, "accessLog");
+  const config = view === "config" && can(account.role, "users");
+  const profile = view === "profile";
   const log = accessLog ? await listAccess().catch(() => []) : [];
 
   const days = ranges.includes(Number(rawDays)) ? Number(rawDays) : 30;
   const custom = customRange(from, to);
   // Without a chosen period the dashboard shows what is happening now.
-  const stats = !linksPage && Boolean(custom || rawDays);
+  const stats = !linksPage && !config && !profile && Boolean(custom || rawDays);
   const range = custom ?? lastDays(days);
   const period: Record<string, string> = custom ? custom : { days: String(days) };
   const filter: Filter = {
     path: rawPath ? normalizePath(rawPath) : undefined,
     param: param && value ? param : undefined,
     value: param && value ? value : undefined,
-    ip: ip || undefined,
+    ip: (canSeeIps && ip) || undefined,
   };
-  const showIps = (await cookies()).get("show_ip")?.value === "1";
+  const showIps = canSeeIps && (await cookies()).get("show_ip")?.value === "1";
   const showBots = (await cookies()).get("show_bots")?.value === "1";
   const mask = (value: string) => (!value ? "–" : showIps ? value : "••••••");
   const report = await getReport(range, filter).catch((e) => {
@@ -130,39 +141,42 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <main className="container-page py-8">
       <MarkOwner />
+      <KeepSignedIn />
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <h1 className="text-4xl font-extrabold">{t.title}</h1>
           <div className="text-sm">
-            <div className="flex flex-wrap gap-4">
+            {canEdit && <div className="flex flex-wrap gap-4">
               {filter.path && (
                 <form action={removeStatistics}>
                   <input type="hidden" name="path" value={filter.path} />
                   <DeleteButton label={t.removeFiltered.replace("{path}", filter.path)} question={t.confirmRemove.replace("{path}", filter.path)} />
                 </form>
               )}
-              <form action={removeStatistics}>
+              {can(account.role, "purge") && <form action={removeStatistics}>
                 <input type="hidden" name="all" value="yes" />
                 <DeleteButton label={t.removeAll} question={t.confirmRemoveAll} />
-              </form>
-            </div>
+              </form>}
+            </div>}
             <p className="mt-1 text-muted">{t.note}</p>
           </div>
         </div>
         <div className="flex items-center gap-4">
           <LanguageButton locale={locale} />
-          <a href="/dashboard/?days=7" aria-current={!linksPage && !accessLog ? "page" : undefined} className="underline underline-offset-4 aria-[current=page]:font-bold">{linksText[locale].statsNav}</a>
+          <a href="/dashboard/?days=7" aria-current={!linksPage && !accessLog && !config && !profile ? "page" : undefined} className="underline underline-offset-4 aria-[current=page]:font-bold">{linksText[locale].statsNav}</a>
           <a href="/dashboard/?view=links" aria-current={linksPage ? "page" : undefined} className="underline underline-offset-4 aria-[current=page]:font-bold">{linksText[locale].title}</a>
-          <a href="/dashboard/?view=access" className="underline underline-offset-4">{t.accessLog}</a>
+          {can(account.role, "accessLog") && <a href="/dashboard/?view=access" aria-current={accessLog ? "page" : undefined} className="underline underline-offset-4 aria-[current=page]:font-bold">{t.accessLog}</a>}
+          {can(account.role, "users") && <a href="/dashboard/?view=config" aria-current={config ? "page" : undefined} className="underline underline-offset-4 aria-[current=page]:font-bold">{usersText[locale].nav}</a>}
           <RobotButton shown={showBots} label={showBots ? t.hideBots : t.showBots} />
-          <EyeButton shown={showIps} label={showIps ? t.hideIps : t.showIps} />
+          {canSeeIps && <EyeButton shown={showIps} label={showIps ? t.hideIps : t.showIps} />}
+          <a href="/dashboard/?view=profile" aria-current={profile ? "page" : undefined} title={usersText[locale].profile} className="underline underline-offset-4 aria-[current=page]:font-bold">{usersText[locale].profile} ({account.name || "admin"})</a>
           <form action={logout}><button type="submit" className="cursor-pointer underline underline-offset-4">{t.signOut}</button></form>
         </div>
       </header>
 
       {deleted && <p role="status" className="mt-4 font-bold">{t.deleted}</p>}
 
-      {!linksPage && (
+      {!linksPage && !config && !profile && (
       <div className="mt-6 flex flex-wrap items-end gap-3 text-base">
         <nav className="flex flex-wrap gap-2">
           <a href={liveHref} aria-current={!stats && !accessLog && !linksPage ? "page" : undefined}
@@ -185,19 +199,24 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </div>
       )}
 
-      {linksPage ? (
-        <LinksView locale={locale} params={query} showIps={showIps} />
+      {profile ? (
+        <ProfileView locale={locale} account={account} error={error} saved={Boolean(query.saved)} />
+      ) : config ? (
+        <UsersView locale={locale} error={error} />
+      ) : linksPage ? (
+        <LinksView locale={locale} params={query} showIps={showIps} canEdit={canEdit} />
       ) : accessLog ? (
         <section className={`mt-4 ${card}`}>
           <h2 className="text-2xl font-bold">{t.accessLog}</h2>
           <p className="mt-1 text-base text-muted">{t.accessNote}</p>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[28rem] text-left text-base">
-              <thead><tr><th className="py-2">{t.date}</th><th>{t.result}</th><th>{t.device}</th><th>{t.browser}</th><th>{t.ip}</th></tr></thead>
+              <thead><tr><th className="py-2">{t.date}</th><th>{usersText[locale].username}</th><th>{t.result}</th><th>{t.device}</th><th>{t.browser}</th><th>{t.ip}</th></tr></thead>
               <tbody>
                 {log.map((entry, i) => (
                   <tr key={i} className="border-t border-navy/10">
                     <td className="py-2 pr-3 tabular-nums"><LocalTime value={entry.created_at} /></td>
+                    <td className="pr-3">{entry.username || (entry.outcome === "ok" ? "admin" : "–")}</td>
                     <td className="pr-3">{t.outcomes[entry.outcome]}</td>
                     <td className="pr-3">{entry.device}</td>
                     <td className="pr-3">{entry.browser}</td>
@@ -272,7 +291,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <h2 className="text-2xl font-bold">{t.addresses}<InfoTip tip={tip("addresses", t.addresses)} /></h2>
         <div className="mt-3 max-h-96 overflow-auto">
           <table className="w-full min-w-[32rem] text-left text-base tabular-nums">
-            <thead><tr><th className="py-2">{t.address}</th><th className="text-right">{t.views}</th><th className="text-right">{t.visitors}</th><th className="text-right">{t.leads}</th><th className="text-right">{t.actions}</th></tr></thead>
+            <thead><tr><th className="py-2">{t.address}</th><th className="text-right">{t.views}</th><th className="text-right">{t.visitors}</th><th className="text-right">{t.leads}</th>{canEdit && <th className="text-right">{t.actions}</th>}</tr></thead>
             <tbody>
               {report.addresses.map((a) => (
                 <tr key={a.path} className="border-t border-navy/10 transition-colors hover:bg-mist">
@@ -280,12 +299,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   <td className="text-right">{number(a.views)}</td>
                   <td className="text-right">{number(a.visitors)}</td>
                   <td className="text-right">{number(a.leads)}</td>
-                  <td className="text-right">
+                  {canEdit && <td className="text-right">
                     <form action={removeStatistics}>
                       <input type="hidden" name="path" value={a.path} />
                       <DeleteButton label={t.remove} question={t.confirmRemove.replace("{path}", a.path)} />
                     </form>
-                  </td>
+                  </td>}
                 </tr>
               ))}
             </tbody>
@@ -311,7 +330,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       {robotLog}
 
-      <div className={`mt-8 ${showIps ? "max-h-[32rem] overflow-auto" : ""}`}>
+      {canSeeIps && <div className={`mt-8 ${showIps ? "max-h-[32rem] overflow-auto" : ""}`}>
         {showIps ? (
           <RankingCard kind="ip" title={t.ips} tip={tip("ips", t.ips)} data={report.ips} empty={t.empty} href={(label) => link({ ...filter, ip: label })} />
         ) : (
@@ -320,7 +339,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <p className="mt-3 text-muted">{t.ipsHidden}</p>
           </section>
         )}
-      </div>
+      </div>}
 
         </>
       ) : (

@@ -314,7 +314,7 @@ function Destination({ slug, target, open, locale }: { slug: string; target: str
   );
 }
 
-export function LinkList({ locale, links, base, open, selected }: { locale: Locale; links: LinkItem[]; base: string; open: boolean; selected?: string }) {
+export function LinkList({ locale, links, base, open, selected, canEdit }: { locale: Locale; links: LinkItem[]; base: string; open: boolean; selected?: string; canEdit: boolean }) {
   const t = linksText[locale];
   const router = useRouter();
   const statsOf = (slug: string) => `${base}&link=${slug}#link-stats`;
@@ -392,14 +392,16 @@ export function LinkList({ locale, links, base, open, selected }: { locale: Loca
                 <div className="mt-2 flex flex-wrap items-start gap-4 text-sm">
                   <span title={t.help.qr}><QrButton value={short} name={link.slug} label={<Label icon="qr">{t.qr}</Label>} download={t.download} /></span>
                   <Link title={t.help.stats} href={statsOf(link.slug)} prefetch={false} className={tool}><Label icon="chart">{t.stats}</Label></Link>
+                  {canEdit && <>
                   <a title={t.help.editLink} href={`${base}&edit=${link.slug}`} className={tool}><Label icon="edit" move="group-hover/act:-rotate-12">{t.editShort}</Label></a>
                   <a title={t.help.duplicate} href={`${base}&copy=${link.slug}`} className={tool}><Label icon="duplicate">{t.duplicate}</Label></a>
+                  </>}
                 </div>
               </div>
               <div className="text-right">
                 <p className="text-3xl font-semibold tabular-nums"><CountUp value={link.clicks} /></p>
                 <p className="text-sm text-muted">{t.clicks}</p>
-                <div className="mt-2 flex flex-col items-end gap-2 text-sm">
+                {canEdit && <div className="mt-2 flex flex-col items-end gap-2 text-sm">
                   {link.enabled ? (
                     <Confirm action={toggleLink} fields={{ slug: link.slug, enabled: "0" }} title={t.help.pause} className={tool} trigger={<Label icon="pause">{t.pause}</Label>}
                       question={t.confirmPause.replace("{slug}", link.slug)} confirm={t.pause} cancel={t.cancel} />
@@ -414,7 +416,7 @@ export function LinkList({ locale, links, base, open, selected }: { locale: Loca
                     question={t.confirmReset.replace("{slug}", link.slug)} confirm={t.reset} cancel={t.cancel} />
                   <Confirm action={removeLink} fields={{ slug: link.slug }} title={t.help.remove} className={`${tool} text-brand`} trigger={<Label icon="trash" move="group-hover/act:-rotate-12">{t.remove}</Label>}
                     question={t.confirm.replace("{slug}", link.slug)} confirm={t.remove} cancel={t.cancel} />
-                </div>
+                </div>}
               </div>
             </li>
           );
@@ -426,8 +428,8 @@ export function LinkList({ locale, links, base, open, selected }: { locale: Loca
 }
 
 /** The collapsed list of links and, on request, the form to create or change one. */
-export function LinkManager({ locale, links, base, editing, template, folders, tags, failed, selected }: {
-  locale: Locale; links: LinkItem[]; base: string; editing?: Shortlink; template?: Shortlink; folders: string[]; tags: string[]; failed: boolean; selected?: string;
+export function LinkManager({ locale, links, base, editing, template, folders, tags, failed, selected, canEdit }: {
+  locale: Locale; links: LinkItem[]; base: string; editing?: Shortlink; template?: Shortlink; folders: string[]; tags: string[]; failed: boolean; selected?: string; canEdit: boolean;
 }) {
   const t = linksText[locale];
   const [listOpen, setListOpen] = useState(false);
@@ -455,14 +457,14 @@ export function LinkManager({ locale, links, base, editing, template, folders, t
             })}
           </span>
         </button>
-        <div id="link-list" hidden={!listOpen}><LinkList locale={locale} links={links} base={base} open={listOpen} selected={selected} /></div>
+        <div id="link-list" hidden={!listOpen}><LinkList locale={locale} links={links} base={base} open={listOpen} selected={selected} canEdit={canEdit} /></div>
       </div>
 
-      <button type="button" className="btn btn-brand group/act mt-4 cursor-pointer" aria-expanded={formOpen} aria-controls="link-form" onClick={() => setFormOpen(!formOpen)}>
+      {canEdit && <button type="button" className="btn btn-brand group/act mt-4 cursor-pointer" aria-expanded={formOpen} aria-controls="link-form" onClick={() => setFormOpen(!formOpen)}>
         <span className={`inline-flex transition-transform duration-200 motion-reduce:transition-none ${formOpen ? "rotate-45" : "group-hover/act:rotate-90"}`}><Icon name="plus" className="size-5" /></span>
         {formOpen ? t.close : t.createLink}
-      </button>
-      {formOpen && (
+      </button>}
+      {canEdit && formOpen && (
         <section id="link-form" className="rise relative mt-3 rounded-2xl border border-navy/10 bg-white p-5 shadow-sm">
           <h2 className="flex items-center gap-2 text-2xl font-bold"><Icon name={editing ? "edit" : "plus"} className="size-5 text-brand" />{editing ? `${t.edit} /${editing.slug}` : t.create}</h2>
           <LinkForm key={subject} template={template} locale={locale} editing={editing} cancel={base} folders={folders} tags={tags} />

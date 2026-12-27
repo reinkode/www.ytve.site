@@ -28,6 +28,9 @@ Needs Next.js 16 (App Router), React 19 and Tailwind CSS 4, running as a Node.js
 3. Edit `config.ts`: address of the site, languages, names a short link must not take and the
    hosting's own requests. It expects an i18n file exporting `isLocale`, `localeCookie`,
    `matchLocale` and `Locale` (`"en" | "es"`).
+Access: the owner signs in with `DASHBOARD_PASSWORD` and can create users under Settings, each in one
+   of three groups (`shared/roles.ts`): admins, full access and readers.
+
 4. Add these files, which only give the module its addresses:
 
    ```ts
@@ -38,6 +41,10 @@ Needs Next.js 16 (App Router), React 19 and Tailwind CSS 4, running as a Node.js
    // src/app/dashboard/live/route.ts
    export const dynamic = "force-dynamic";
    export { GET } from "@/modules/analytics/api/live";
+
+   // src/app/dashboard/session/route.ts  (and dashboard/check/route.ts with api/check, the same way)
+   export const dynamic = "force-dynamic";
+   export { GET } from "@/modules/analytics/api/session";
 
    // src/app/api/track/route.ts
    export { POST } from "@/modules/analytics/api/track";
