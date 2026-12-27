@@ -44,6 +44,8 @@ export function customRange(from?: string, to?: string): Range | undefined {
 
 const isRobot = (row: Row) => isHostingRobot(String(row.ip ?? ""), paramsOf(row));
 
+const uniqueIps = (rows: Row[]) => new Set(rows.map((row) => String(row.ip ?? "")).filter(Boolean)).size;
+
 const matches = (row: Row, filter: Filter) =>
   (!filter.path || row.path === filter.path) && (!filter.ip || row.ip === filter.ip) && (!filter.param || paramsOf(row)[filter.param] === filter.value);
 
@@ -85,7 +87,7 @@ async function previousTotals(range: Range, length: number, filter: Filter) {
   const visitors = new Set(views.map((row) => String(row.visitor)));
   const filtered = Boolean(filter.path || filter.param || filter.ip);
   const count = (type: string) => rows.filter((row) => row.type === type && (!filtered || visitors.has(String(row.visitor)))).length;
-  return { views: views.length, visitors: visitors.size, subscribe: count("subscribe"), video: count("video"), leads: count("lead") };
+  return { views: views.length, visitors: visitors.size, ips: uniqueIps(views), subscribe: count("subscribe"), video: count("video"), leads: count("lead") };
 }
 
 export async function getReport(range: Range, filter: Filter = {}) {
@@ -138,6 +140,7 @@ export async function getReport(range: Range, filter: Filter = {}) {
     totals: {
       views: views.length,
       visitors: visitors.size,
+      ips: uniqueIps(views),
       subscribe: of("subscribe").length,
       video: of("video").length,
       leads: leads.length,

@@ -98,8 +98,12 @@ const entries: Record<string, Record<Locale, Info>> = {
     es: ["Fuerza una copia nueva de la página, sin usar la caché.", "Es técnico; no dice nada de tu audiencia.", "Lo añaden herramientas de prueba o el servidor, a menudo con la hora."],
   },
   visitors: {
-    en: ["Different people per day.", "Measures reach.", "Counted with a code from IP and browser that changes daily."],
-    es: ["Personas distintas por día.", "Mide el alcance.", "Se cuentan con un código de IP y navegador que cambia cada día."],
+    en: ["Different browsers per day: one person with two browsers counts twice.", "Approximates how many people visit.", "A code from IP and browser that changes daily; over several days each day adds up."],
+    es: ["Navegadores distintos por día: una persona con dos navegadores cuenta doble.", "Aproxima cuántas personas entran.", "Un código de IP y navegador que cambia cada día; en varios días se suma cada día."],
+  },
+  uniqueIps: {
+    en: ["Different IP addresses in the whole period.", "Counts one connection once, whatever browser or device it uses.", "From the stored IP; a home or office counts as one, and earlier visits without IP are not included."],
+    es: ["Direcciones IP distintas en todo el periodo.", "Cuenta una conexión una sola vez, use el navegador o equipo que use.", "De la IP guardada; una casa u oficina cuenta como una, y no incluye visitas antiguas sin IP."],
   },
   views: {
     en: ["Times a page was opened.", "Measures activity.", "The site reports each page it shows."],

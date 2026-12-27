@@ -221,6 +221,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
         <Stat icon="users" label={t.visitors} tip={tip("visitors", t.visitors)} value={totals.visitors} previous={report.previous.visitors} previousLabel={t.vsPrevious} />
+        <Stat icon="server" label={t.uniqueIps} tip={tip("uniqueIps", t.uniqueIps)} value={totals.ips} previous={report.previous.ips} previousLabel={t.vsPrevious} />
         <Stat icon="eye" label={t.views} tip={tip("views", t.views)} value={totals.views} previous={report.previous.views} previousLabel={t.vsPrevious} />
         <Stat icon="bell" label={t.subscribe} tip={tip("subscribe", t.subscribe)} value={totals.subscribe} previous={report.previous.subscribe} previousLabel={t.vsPrevious} />
         <Stat icon="play" label={t.video} tip={tip("video", t.video)} value={totals.video} previous={report.previous.video} previousLabel={t.vsPrevious} />
