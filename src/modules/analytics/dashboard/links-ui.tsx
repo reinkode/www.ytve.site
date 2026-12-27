@@ -1,6 +1,6 @@
 "use client";
 
-import { useServerNotice } from "./controls";
+import { countThisBrowser, useServerNotice } from "./controls";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -264,8 +264,8 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel }: {
 }
 
 /** A form that asks in a popup before it is sent. */
-function Confirm({ action: run, fields, trigger, question, confirm, cancel, title, className }: {
-  action: (form: FormData) => Promise<void>; fields: Record<string, string>; trigger: ReactNode; question: string; confirm: string; cancel: string; title: string; className: string;
+function Confirm({ action: run, fields, trigger, question, confirm, cancel, title, className, onConfirm }: {
+  action: (form: FormData) => Promise<void>; fields: Record<string, string>; trigger: ReactNode; question: string; confirm: string; cancel: string; title: string; className: string; onConfirm?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   return (
@@ -273,7 +273,10 @@ function Confirm({ action: run, fields, trigger, question, confirm, cancel, titl
       <button type="button" title={title} className={className} onClick={() => dialog.current?.showModal()}>{trigger}</button>
       <dialog ref={dialog} className="rise m-auto w-[min(26rem,90vw)] rounded-2xl p-6 text-left shadow-2xl backdrop:bg-navy/60">
         <p className="text-base">{question}</p>
-        <form action={run} onSubmit={() => dialog.current?.close()} className="mt-4 flex justify-end gap-4">
+        <form action={run} onSubmit={() => {
+          onConfirm?.();
+          dialog.current?.close();
+        }} className="mt-4 flex justify-end gap-4">
           {Object.entries(fields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
           <button type="button" autoFocus className={action} onClick={() => dialog.current?.close()}>{cancel}</button>
           <button type="submit" className="btn btn-brand cursor-pointer">{confirm}</button>
@@ -415,7 +418,7 @@ export function LinkList({ locale, links, base, open, selected, canEdit }: { loc
                       <button type="submit" title={t.help.resume} className={tool}><Label icon="start" move="group-hover/act:translate-x-0.5">{t.resume}</Label></button>
                     </form>
                   )}
-                  <Confirm action={resetLink} fields={{ slug: link.slug }} title={t.help.reset} className={tool} trigger={<Label icon="refresh" move="group-hover/act:rotate-180">{t.reset}</Label>}
+                  <Confirm action={resetLink} onConfirm={countThisBrowser} fields={{ slug: link.slug }} title={t.help.reset} className={tool} trigger={<Label icon="refresh" move="group-hover/act:rotate-180">{t.reset}</Label>}
                     question={t.confirmReset.replace("{slug}", link.slug)} confirm={t.reset} cancel={t.cancel} />
                   <Confirm action={removeLink} fields={{ slug: link.slug }} title={t.help.remove} className={`${tool} text-brand`} trigger={<Label icon="trash" move="group-hover/act:-rotate-12">{t.remove}</Label>}
                     question={t.confirm.replace("{slug}", link.slug)} confirm={t.remove} cancel={t.cancel} />

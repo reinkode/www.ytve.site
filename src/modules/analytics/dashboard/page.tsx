@@ -211,13 +211,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             {filter.path && (
               <form action={removeStatistics}>
                 <input type="hidden" name="path" value={filter.path} />
-                <DeleteButton label={t.removeFiltered.replace("{path}", filter.path)} question={t.confirmRemove.replace("{path}", filter.path)} />
+                <DeleteButton recount label={t.removeFiltered.replace("{path}", filter.path)} question={t.confirmRemove.replace("{path}", filter.path)} />
               </form>
             )}
             {allowsGenerally(context, "purge") && (
               <form action={removeStatistics}>
                 <input type="hidden" name="all" value="yes" />
-                <DeleteButton label={t.removeAll} question={t.confirmRemoveAll} />
+                <DeleteButton recount label={t.removeAll} question={t.confirmRemoveAll} />
               </form>
             )}
           </div>
@@ -372,7 +372,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   {canDelete && <td className="text-right">
                     <form action={removeStatistics}>
                       <input type="hidden" name="path" value={a.path} />
-                      <DeleteButton label={t.remove} question={t.confirmRemove.replace("{path}", a.path)} />
+                      <DeleteButton recount label={t.remove} question={t.confirmRemove.replace("{path}", a.path)} />
                     </form>
                   </td>}
                 </tr>

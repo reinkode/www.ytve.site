@@ -31,10 +31,13 @@ export function LanguageChoice({ locale, label }: { locale: Locale; label: strin
   );
 }
 
-export function DeleteButton({ label, question }: { label: string; question: string }) {
+export function DeleteButton({ label, question, recount }: { label: string; question: string; recount?: boolean }) {
   return (
     <button type="submit" className="cursor-pointer text-brand underline underline-offset-4"
-      onClick={(event) => { if (!window.confirm(question)) event.preventDefault(); }}>
+      onClick={(event) => {
+        if (!window.confirm(question)) event.preventDefault();
+        else if (recount) countThisBrowser();
+      }}>
       {label}
     </button>
   );
@@ -63,18 +66,31 @@ function exclude(yes: boolean) {
   }
 }
 
+const OWNER_CHANGED = "owner-change";
+
+/** After statistics are deleted this browser is counted again, so new tests show up. */
+export function countThisBrowser() {
+  exclude(false);
+  window.dispatchEvent(new Event(OWNER_CHANGED));
+}
+
 /** Says whether this browser is counted and lets its user change it. It is left out until they ask. */
 export function OwnVisits({ t }: { t: { ownOut: string; ownIn: string; countMe: string; skipMe: string } }) {
   const [counted, setCounted] = useState<boolean | null>(null);
   useEffect(() => {
-    let choice = false;
-    try {
-      choice = localStorage.getItem("owner") === "0";
-    } catch {
-      // Storage disabled.
-    }
-    exclude(!choice);
-    setCounted(choice);
+    const read = () => {
+      let choice = false;
+      try {
+        choice = localStorage.getItem("owner") === "0";
+      } catch {
+        // Storage disabled.
+      }
+      exclude(!choice);
+      setCounted(choice);
+    };
+    read();
+    window.addEventListener(OWNER_CHANGED, read);
+    return () => window.removeEventListener(OWNER_CHANGED, read);
   }, []);
   if (counted === null) return null;
   return (
