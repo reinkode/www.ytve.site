@@ -105,6 +105,10 @@ const entries: Record<string, Record<Locale, Info>> = {
     en: ["Different IP addresses in the whole period.", "Counts one connection once, whatever browser or device it uses.", "From the stored IP; a home or office counts as one, and earlier visits without IP are not included."],
     es: ["Direcciones IP distintas en todo el periodo.", "Cuenta una conexión una sola vez, use el navegador o equipo que use.", "De la IP guardada; una casa u oficina cuenta como una, y no incluye visitas antiguas sin IP."],
   },
+  clicks: {
+    en: ["Times a short link was opened by a person.", "Measures how well each link works.", "Counted by the server before redirecting."],
+    es: ["Veces que una persona abrió un enlace corto.", "Mide cómo funciona cada enlace.", "Las cuenta el servidor antes de redirigir."],
+  },
   views: {
     en: ["Times a page was opened.", "Measures activity.", "The site reports each page it shows."],
     es: ["Veces que se abrió una página.", "Mide la actividad.", "La web avisa de cada página que muestra."],

@@ -10,6 +10,8 @@ import { DeleteButton, EyeButton, LanguageButton, LocalTime, MarkOwner, RobotBut
 import { LivePanel } from "./live";
 import { ValueIcon } from "./icons";
 import { headings, infoFor } from "./info";
+import { linksText } from "./links-text";
+import { LinksView } from "./links-view";
 import { getLocale } from "./locale";
 import { text } from "./text";
 import { TrendChart } from "./visuals";
@@ -21,8 +23,10 @@ const field = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2
 const card = "relative rounded-2xl border border-navy/10 bg-white p-5 shadow-sm";
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { days: rawDays, error, deleted, path: rawPath, param, value, from, to, view, ip } = await searchParams;
+  const query = await searchParams;
+  const { days: rawDays, error, deleted, path: rawPath, param, value, from, to, view, ip } = query;
   const accessLog = view === "access";
+  const linksPage = view === "links";
   const locale = await getLocale();
   const t = text[locale];
 
@@ -58,7 +62,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const days = ranges.includes(Number(rawDays)) ? Number(rawDays) : 30;
   const custom = customRange(from, to);
   // Without a chosen period the dashboard shows what is happening now.
-  const stats = Boolean(custom || rawDays);
+  const stats = !linksPage && Boolean(custom || rawDays);
   const range = custom ?? lastDays(days);
   const period: Record<string, string> = custom ? custom : { days: String(days) };
   const filter: Filter = {
@@ -142,6 +146,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
         <div className="flex items-center gap-4">
           <LanguageButton locale={locale} />
+          <a href="/dashboard/?view=links" aria-current={linksPage ? "page" : undefined} className="underline underline-offset-4 aria-[current=page]:font-bold">{linksText[locale].title}</a>
           <a href="/dashboard/?view=access" className="underline underline-offset-4">{t.accessLog}</a>
           <RobotButton shown={showBots} label={showBots ? t.hideBots : t.showBots} />
           <EyeButton shown={showIps} label={showIps ? t.hideIps : t.showIps} />
@@ -151,9 +156,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       {deleted && <p role="status" className="mt-4 font-bold">{t.deleted}</p>}
 
+      {!linksPage && (
       <div className="mt-6 flex flex-wrap items-end gap-3 text-base">
         <nav className="flex flex-wrap gap-2">
-          <a href={liveHref} aria-current={!stats && !accessLog ? "page" : undefined}
+          <a href={liveHref} aria-current={!stats && !accessLog && !linksPage ? "page" : undefined}
             className="rounded-md border border-navy/20 bg-white px-3 py-2 font-semibold aria-[current=page]:bg-brand aria-[current=page]:text-white">
             {t.live}
           </a>
@@ -171,8 +177,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <button type="submit" className="cursor-pointer rounded-md bg-navy px-4 py-2 text-white">{t.showRange}</button>
         </form>
       </div>
+      )}
 
-      {accessLog ? (
+      {linksPage ? (
+        <LinksView locale={locale} params={query} showIps={showIps} />
+      ) : accessLog ? (
         <section className={`mt-4 ${card}`}>
           <h2 className="text-2xl font-bold">{t.accessLog}</h2>
           <p className="mt-1 text-base text-muted">{t.accessNote}</p>

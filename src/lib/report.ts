@@ -178,3 +178,27 @@ export async function deleteStatistics(path?: string) {
     if (normalizePath(String(row.path)) === path) await db("DELETE FROM events WHERE path = ?", [String(row.path)]);
   }
 }
+
+/** Clicks on short links in a period: totals per link, and the detail of one (or of all). */
+export async function getLinkReport(range: Range, slug?: string) {
+  const length = Math.round((Date.parse(range.to) - Date.parse(range.from)) / DAY) + 1;
+  const rows = (await db(`SELECT * FROM events WHERE type = 'click' AND day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, [range.from, range.to]))
+    .filter((row) => !isRobot(row));
+  const chosen = slug ? rows.filter((row) => row.slug === slug) : rows;
+  const unique = (list: Row[]) => new Set(list.map((row) => row.visitor)).size;
+  return {
+    perLink: new Map(ranking(rows.map((row) => String(row.slug)), 1000).map((r) => [r.label, r.value])),
+    clicks: chosen.length,
+    visitors: unique(chosen),
+    ips: uniqueIps(chosen),
+    daily: Array.from({ length }, (_, i) => {
+      const day = dayOf(Date.parse(range.from) + i * DAY);
+      const onDay = chosen.filter((row) => row.day === day);
+      return { day, views: onDay.length, visitors: unique(onDay) };
+    }),
+    referrers: ranking(chosen.map((row) => String(row.referrer || "(direct)"))),
+    devices: ranking(chosen.map((row) => String(row.device))),
+    browsers: ranking(chosen.map((row) => String(row.browser))),
+    addresses: ranking(chosen.map((row) => String(row.ip ?? "")), 30),
+  };
+}

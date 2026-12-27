@@ -29,6 +29,8 @@ export function MarkOwner() {
   useEffect(() => {
     try {
       localStorage.setItem("owner", "1");
+      // Lets the server skip the owner's clicks on short links.
+      document.cookie = "owner=1; path=/; max-age=31536000; samesite=lax";
     } catch {
       // Storage disabled.
     }

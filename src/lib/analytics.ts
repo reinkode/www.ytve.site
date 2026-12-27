@@ -4,10 +4,10 @@ import { isHostingRobot, normalizePath, parseParams } from "@/lib/address";
 import { db, isDatabaseConfigured } from "@/lib/db";
 import { clientIp } from "@/lib/rate-limit";
 
-export const eventTypes = ["view", "subscribe", "youtube", "video", "lead"] as const;
+export const eventTypes = ["view", "click", "subscribe", "youtube", "video", "lead"] as const;
 export type EventType = (typeof eventTypes)[number];
 
-type EventData = Partial<Record<"path" | "lang" | "referrer" | "query", unknown>>;
+type EventData = Partial<Record<"path" | "lang" | "referrer" | "query" | "slug", unknown>>;
 
 export const clean = (value: unknown, max = 100) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
@@ -47,7 +47,7 @@ export async function recordEvent(headers: Headers, type: EventType, data: Event
       `INSERT INTO events (day, created_at, type, path, lang, referrer, source, medium, campaign, device, browser, visitor, slug, params, ip)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [day, now, type, path, clean(data.lang, 5), clean(data.referrer), params.utm_source ?? "",
-        params.utm_medium ?? "", params.utm_campaign ?? "", device(ua), browser(ua), visitor, "", JSON.stringify(params), clientIp(headers).slice(0, 45)],
+        params.utm_medium ?? "", params.utm_campaign ?? "", device(ua), browser(ua), visitor, clean(data.slug, 64), JSON.stringify(params), clientIp(headers).slice(0, 45)],
     );
   } catch (error) {
     console.error("Statistics error:", error instanceof Error ? error.message : error);
