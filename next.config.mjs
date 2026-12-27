@@ -2,10 +2,6 @@
 const nextConfig = {
   trailingSlash: true,
   images: { unoptimized: true },
-  experimental: {
-    // Hostinger bloquea las conexiones locales que Turbopack usa por defecto para PostCSS.
-    turbopackPluginRuntimeStrategy: "workerThreads",
-  },
   async headers() {
     return [
       {
