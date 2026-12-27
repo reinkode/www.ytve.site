@@ -5,7 +5,7 @@ import type { Live } from "@/lib/report";
 type Labels = Record<"live" | "activeNow" | "lastHalfHour" | "latest" | "time" | "address" | "ip" | "source" | "device" | "updates" | "updateError" | "empty", string>;
 
 /** Refreshes itself every 10 seconds while the tab is visible. */
-export function LivePanel({ query, t }: { query: string; t: Labels }) {
+export function LivePanel({ query, showIps, t }: { query: string; showIps: boolean; t: Labels }) {
   const [data, setData] = useState<Live | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -64,7 +64,7 @@ export function LivePanel({ query, t }: { query: string; t: Labels }) {
                   <td className="py-1 pr-3 tabular-nums">{new Date(visit.at).toLocaleTimeString()}</td>
                   <td className="break-all pr-3">{visit.path}</td>
                   <td className="pr-3">{visit.source}</td>
-                  <td className="break-all pr-3 tabular-nums">{visit.ip}</td>
+                  <td className="break-all pr-3 tabular-nums">{showIps ? visit.ip : "••••••"}</td>
                   <td>{visit.device}</td>
                 </tr>
               ))}

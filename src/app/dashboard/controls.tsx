@@ -40,3 +40,21 @@ export function MarkOwner() {
 export function LocalTime({ value }: { value: string }) {
   return <time dateTime={value} suppressHydrationWarning>{new Date(value).toLocaleString()}</time>;
 }
+
+/** Shows or hides IP addresses. Hidden by default; the choice lasts until the browser is closed. */
+export function EyeButton({ shown, label }: { shown: boolean; label: string }) {
+  return (
+    <button type="button" aria-pressed={shown} aria-label={label} title={label}
+      className="cursor-pointer rounded-md border-2 border-navy/30 p-1.5 aria-pressed:border-navy aria-pressed:bg-navy aria-pressed:text-white"
+      onClick={() => {
+        document.cookie = `show_ip=${shown ? "" : "1"}; path=/dashboard; samesite=strict${shown ? "; max-age=0" : ""}`;
+        window.location.reload();
+      }}>
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+        <circle cx="12" cy="12" r="3" />
+        {!shown && <path d="M4 4l16 16" />}
+      </svg>
+    </button>
+  );
+}

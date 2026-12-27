@@ -1,12 +1,12 @@
 import { isPasswordConfigured, isSignedIn } from "@/lib/auth";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { listAccess, recordAccess } from "@/lib/access";
 import { normalizePath } from "@/lib/address";
 import { isDatabaseConfigured } from "@/lib/db";
 import { customRange, getReport, lastDays, type Filter } from "@/lib/report";
 import { login, logout, removeStatistics } from "./actions";
 import { DailyChart, RankingCard, Stat } from "./charts";
-import { DeleteButton, LanguageButton, LocalTime, MarkOwner } from "./controls";
+import { DeleteButton, EyeButton, LanguageButton, LocalTime, MarkOwner } from "./controls";
 import { LivePanel } from "./live";
 import { getLocale } from "./locale";
 import { text } from "./text";
@@ -64,6 +64,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     value: param && value ? value : undefined,
     ip: ip || undefined,
   };
+  const showIps = (await cookies()).get("show_ip")?.value === "1";
+  const mask = (value: string) => (!value ? "–" : showIps ? value : "••••••");
   const report = await getReport(range, filter).catch((e) => {
     console.error("Dashboard error:", e instanceof Error ? e.message : e);
     return null;
@@ -85,16 +87,34 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     [t.sources, report.sources], [t.referrers, report.referrers], [t.leadSources, report.leadSources],
     [t.devices, report.devices], [t.browsers, report.browsers], [t.languages, report.languages],
   ] as const;
-  const activeFilter = [filter.path, filter.param && `${filter.param}=${filter.value}`, filter.ip && `IP ${filter.ip}`].filter(Boolean).join(" · ");
+  const activeFilter = [filter.path, filter.param && `${filter.param}=${filter.value}`, filter.ip && `IP ${mask(filter.ip)}`].filter(Boolean).join(" · ");
 
   return (
     <main className="container-page py-8">
       <MarkOwner />
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-4xl font-extrabold">{t.title}</h1>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <h1 className="text-4xl font-extrabold">{t.title}</h1>
+          <div className="text-sm">
+            <div className="flex flex-wrap gap-4">
+              {filter.path && (
+                <form action={removeStatistics}>
+                  <input type="hidden" name="path" value={filter.path} />
+                  <DeleteButton label={t.removeFiltered.replace("{path}", filter.path)} question={t.confirmRemove.replace("{path}", filter.path)} />
+                </form>
+              )}
+              <form action={removeStatistics}>
+                <input type="hidden" name="all" value="yes" />
+                <DeleteButton label={t.removeAll} question={t.confirmRemoveAll} />
+              </form>
+            </div>
+            <p className="mt-1 text-muted">{t.note}</p>
+          </div>
+        </div>
         <div className="flex items-center gap-4">
           <LanguageButton locale={locale} />
           <a href="/dashboard/?view=access" className="underline underline-offset-4">{t.accessLog}</a>
+          <EyeButton shown={showIps} label={showIps ? t.hideIps : t.showIps} />
           <form action={logout}><button type="submit" className="cursor-pointer underline underline-offset-4">{t.signOut}</button></form>
         </div>
       </header>
@@ -128,14 +148,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <p className="mt-1 text-base text-muted">{t.accessNote}</p>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[28rem] text-left text-base">
-              <thead><tr><th className="py-2">{t.date}</th><th>{t.result}</th><th>{t.device}</th><th>{t.browser}</th></tr></thead>
+              <thead><tr><th className="py-2">{t.date}</th><th>{t.result}</th><th>{t.device}</th><th>{t.browser}</th><th>{t.ip}</th></tr></thead>
               <tbody>
                 {log.map((entry, i) => (
                   <tr key={i} className="border-t border-navy/10">
                     <td className="py-2 pr-3 tabular-nums"><LocalTime value={entry.created_at} /></td>
                     <td className="pr-3">{t.outcomes[entry.outcome]}</td>
                     <td className="pr-3">{entry.device}</td>
-                    <td>{entry.browser}</td>
+                    <td className="pr-3">{entry.browser}</td>
+                    <td className="break-all tabular-nums">{entry.ip || "–"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -145,7 +166,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </section>
       ) : (
         <>
-      {/* The address filter applies to both tabs. */}
+      {/* The address filter applies to live and past periods. */}
       <div className="mt-4 text-base">
         <form action="/dashboard/" method="get" className="flex items-end gap-2">
           {stats && hidden(period)}
@@ -227,30 +248,24 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         {report.otherParams.map((p) => <RankingCard key={p.key} title={p.key} data={p.data} empty={t.empty} href={byParam(p.key)} />)}
       </div>
 
-      <div className="mt-8 grid gap-4 md:grid-cols-2">
-        <RankingCard title={t.ips} data={report.ips} empty={t.empty} href={(label) => link({ ...filter, ip: label })} />
-      </div>
-
       <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {rankings.map(([title, ranking]) => <RankingCard key={title} title={title} data={ranking} empty={t.empty} />)}
       </div>
 
-      <div className="mt-8 flex flex-wrap gap-6 border-t border-navy/20 pt-4 text-base">
-        {filter.path && (
-          <form action={removeStatistics}>
-            <input type="hidden" name="path" value={filter.path} />
-            <DeleteButton label={t.removeFiltered.replace("{path}", filter.path)} question={t.confirmRemove.replace("{path}", filter.path)} />
-          </form>
+      <div className="mt-8 max-h-[32rem] overflow-auto">
+        {showIps ? (
+          <RankingCard title={t.ips} data={report.ips} empty={t.empty} href={(label) => link({ ...filter, ip: label })} />
+        ) : (
+          <section className={card}>
+            <h2 className="text-2xl font-bold">{t.ips}</h2>
+            <p className="mt-3 text-muted">{t.ipsHidden}</p>
+          </section>
         )}
-        <form action={removeStatistics}>
-          <input type="hidden" name="all" value="yes" />
-          <DeleteButton label={t.removeAll} question={t.confirmRemoveAll} />
-        </form>
       </div>
-      <p className="mt-4 text-base text-muted">{t.note}</p>
+
         </>
       ) : (
-        <LivePanel key={filterQuery.toString()} query={filterQuery.toString()} t={t} />
+        <LivePanel key={filterQuery.toString()} query={filterQuery.toString()} showIps={showIps} t={t} />
       )}
         </>
       )}

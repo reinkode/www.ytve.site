@@ -36,6 +36,7 @@ async function connect(): Promise<Query> {
   // Added after the first release; fails harmlessly when the column is already there.
   await query("ALTER TABLE events ADD COLUMN params VARCHAR(2000) NOT NULL DEFAULT ''").catch(() => {});
   await query("ALTER TABLE events ADD COLUMN ip VARCHAR(45) NOT NULL DEFAULT ''").catch(() => {});
+  await query("ALTER TABLE access ADD COLUMN ip VARCHAR(45) NOT NULL DEFAULT ''").catch(() => {});
   return query;
 }
 
