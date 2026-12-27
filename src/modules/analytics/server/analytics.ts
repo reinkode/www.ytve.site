@@ -1,4 +1,5 @@
 // Server-only, cookieless statistics.
+import { announce } from "./events";
 import { browserLanguage } from "./language";
 import { createHash } from "node:crypto";
 import { isHostingRobot, normalizePath, parseParams } from "./address";
@@ -50,6 +51,7 @@ export async function recordEvent(headers: Headers, type: EventType, data: Event
       [day, now, type, path, clean(data.lang, 5), clean(data.referrer), params.utm_source ?? "",
         params.utm_medium ?? "", params.utm_campaign ?? "", device(ua), browser(ua), visitor, clean(data.slug, 64), JSON.stringify(params), clientIp(headers).slice(0, 45), browserLanguage(headers)],
     );
+    announce({ type, path });
   } catch (error) {
     console.error("Statistics error:", error instanceof Error ? error.message : error);
   }

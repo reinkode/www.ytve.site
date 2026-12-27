@@ -1,5 +1,6 @@
 "use client";
 
+import { useServerNotice } from "./controls";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -68,6 +69,7 @@ function Field({ id, label, hint, wide, children }: { id: string; label: string;
 /** Keeps the click figures current while the tab is in view. */
 export function AutoRefresh() {
   const router = useRouter();
+  useServerNotice(() => router.refresh());
   useEffect(() => {
     const timer = setInterval(() => document.visibilityState === "visible" && router.refresh(), 10_000);
     return () => clearInterval(timer);

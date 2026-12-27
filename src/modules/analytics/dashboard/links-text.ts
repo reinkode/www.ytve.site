@@ -43,7 +43,7 @@ const en = {
   stats: "Statistics", allStats: "Clicks on all links", of: "Clicks on /{slug}", editShort: "Edit", copy: "Copy", copied: "Copied",
   qr: "QR", download: "Download PNG", remove: "Delete", confirm: "Delete /{slug} and its click statistics? It will stop working. This cannot be undone.",
   referrers: "Referring sites", devices: "Devices", browsers: "Browsers", addresses: "IP addresses", empty: "No data yet.",
-  last: "Last {days} days", note: "Robots (such as link previews) are redirected but not counted. Your own clicks in this browser are not counted: test from another device.",
+  last: "Last {days} days", note: "Robots (such as link previews) are redirected but not counted. Your own clicks in this browser follow the choice shown at the top of the page.",
   errors: {
     invalid: "Check the short name (letters, numbers, - and _) and that every destination is a full https:// address or starts with /.",
     taken: "That short name already exists.", reserved: "That short name is a page of your site. Choose another.",
@@ -94,7 +94,7 @@ export const linksText: Record<Locale, typeof en> = {
     stats: "Estadísticas", allStats: "Clics en todos los enlaces", of: "Clics en /{slug}", editShort: "Editar", copy: "Copiar", copied: "Copiado",
     qr: "QR", download: "Descargar PNG", remove: "Borrar", confirm: "¿Borrar /{slug} y sus estadísticas de clics? Dejará de funcionar. No se puede deshacer.",
     referrers: "Sitios de procedencia", devices: "Dispositivos", browsers: "Navegadores", addresses: "Direcciones IP", empty: "Todavía no hay datos.",
-    last: "Últimos {days} días", note: "Los robots (como las vistas previas) se redirigen pero no se cuentan. Tus clics desde este navegador no se cuentan: prueba desde otro equipo.",
+    last: "Últimos {days} días", note: "Los robots (como las vistas previas) se redirigen pero no se cuentan. Tus clics desde este navegador siguen la opción que se muestra arriba.",
     errors: {
       invalid: "Revisa el nombre corto (letras, números, - y _) y que cada destino sea una dirección https:// completa o empiece por /.",
       taken: "Ese nombre corto ya existe.", reserved: "Ese nombre es una página de tu web. Elige otro.",

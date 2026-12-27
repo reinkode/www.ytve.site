@@ -23,7 +23,7 @@ const en = {
   confirmRemoveAll: "Delete ALL statistics, from all dates and addresses? This cannot be undone.",
   deleted: "Statistics deleted.", truncated: "Only the latest 50,000 events are counted.",
   filterNote: "Subscribe clicks, video plays and leads count the visitors who arrived through this filter.",
-  note: "Days are in UTC. This browser is not counted in the statistics.",
+  note: "Days are in UTC.", ownOut: "This browser is not counted in the statistics.", ownIn: "This browser is being counted in the statistics.", countMe: "Count it", skipMe: "Stop counting it",
 };
 
 export const text: Record<Locale, typeof en> = {
@@ -51,6 +51,6 @@ export const text: Record<Locale, typeof en> = {
     confirmRemoveAll: "¿Borrar TODAS las estadísticas, de todas las fechas y direcciones? No se puede deshacer.",
     deleted: "Estadísticas borradas.", truncated: "Solo se cuentan los últimos 50.000 eventos.",
     filterNote: "Las suscripciones, videos y contactos cuentan a los visitantes que llegaron con este filtro.",
-    note: "Los días están en UTC. Este navegador no se cuenta en las estadísticas.",
+    note: "Los días están en UTC.", ownOut: "Este navegador no se cuenta en las estadísticas.", ownIn: "Este navegador se está contando en las estadísticas.", countMe: "Contarlo", skipMe: "Dejar de contarlo",
   },
 };

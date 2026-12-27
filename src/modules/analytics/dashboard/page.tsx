@@ -9,7 +9,7 @@ import { PERIOD_COOKIE, periodDays, periodOf } from "../shared/period";
 import { getReport, lastDays, type Filter } from "../server/report";
 import { login, logout, removeStatistics } from "./actions";
 import { InfoTip, RankingCard, Stat, type Tip } from "./charts";
-import { DeleteButton, EyeButton, KeepSignedIn, LanguageButton, LanguageChoice, LocalTime, MarkOwner, Menu, RememberPeriod, RobotButton, WorkspaceSwitch } from "./controls";
+import { DeleteButton, EyeButton, KeepSignedIn, LanguageButton, LanguageChoice, LocalTime, Menu, OwnVisits, RememberPeriod, RobotButton, WorkspaceSwitch } from "./controls";
 import { LivePanel } from "./live";
 import { Icon, ValueIcon, type Glyph } from "./icons";
 import { locate } from "../server/geo";
@@ -164,7 +164,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   return (
     <main className="container-page py-6">
-      <MarkOwner />
       <KeepSignedIn />
       {!accessLog && !config && !profile && <RememberPeriod value={new URLSearchParams(period).toString()} />}
       <header className="border-b border-navy/10">
@@ -177,8 +176,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2 text-base">
+            <LanguageButton locale={locale} />
             <Menu key={view ?? ""} label={usersText[locale].nav} current={profile || config || accessLog}
-              trigger={<><Icon name="gear" />{usersText[locale].nav}</>}>
+              trigger={<Icon name="avatar" className="size-6" />}>
               <p className="border-b border-navy/10 px-3 py-2 text-sm text-muted"><strong className="text-navy">{account.name || "admin"}</strong> · {context.role ? usersText[locale].roles[context.role] : w.only}</p>
               {menu.filter((item) => item[4]).map(([href, label, icon, current]) => (
                 <a key={href} href={href} aria-current={current ? "page" : undefined} className={entry}><Icon name={icon} />{label}</a>
@@ -186,7 +186,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <LanguageChoice locale={locale} label={t.language} />
               <form action={logout} className="border-t border-navy/10"><button type="submit" className={`cursor-pointer ${entry}`}><Icon name="exit" />{t.signOut}</button></form>
             </Menu>
-            <LanguageButton locale={locale} />
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
@@ -206,7 +205,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </header>
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-sm">
-        <p className="text-muted">{t.note}</p>
+        <p className="text-muted">{t.note} <OwnVisits t={t} /></p>
         {canDelete && (
           <div className="flex flex-wrap gap-4">
             {filter.path && (

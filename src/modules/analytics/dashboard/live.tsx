@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { Live } from "../server/report";
+import { useServerNotice } from "./controls";
 import { ValueIcon } from "./icons";
 
 type Labels = Record<"live" | "activeNow" | "lastHalfHour" | "latest" | "time" | "address" | "ip" | "source" | "device" | "updates" | "updateError" | "empty", string>;
@@ -9,6 +10,11 @@ type Labels = Record<"live" | "activeNow" | "lastHalfHour" | "latest" | "time" |
 export function LivePanel({ query, showIps, t }: { query: string; showIps: boolean; t: Labels }) {
   const [data, setData] = useState<Live | null>(null);
   const [failed, setFailed] = useState(false);
+  const [updated, setUpdated] = useState("");
+
+  // A notice from the server asks again at once.
+  const [notices, setNotices] = useState(0);
+  useServerNotice(() => setNotices((n) => n + 1));
 
   useEffect(() => {
     let active = true;
@@ -22,6 +28,7 @@ export function LivePanel({ query, showIps, t }: { query: string; showIps: boole
         if (active) {
           setData(next);
           setFailed(false);
+          setUpdated(new Date().toLocaleTimeString());
         }
       } catch {
         if (active) setFailed(true);
@@ -33,7 +40,7 @@ export function LivePanel({ query, showIps, t }: { query: string; showIps: boole
       active = false;
       clearInterval(timer);
     };
-  }, [query]);
+  }, [query, notices]);
 
   const max = Math.max(1, ...(data?.minutes ?? []));
   return (
@@ -46,7 +53,7 @@ export function LivePanel({ query, showIps, t }: { query: string; showIps: boole
           </span>
           {t.live}
         </h2>
-        <p role="status" className="text-sm text-muted">{failed ? t.updateError : t.updates}</p>
+        <p role="status" className="text-sm text-muted">{failed ? t.updateError : t.updates}{updated && ` · ${updated}`}</p>
       </div>
       <div className="mt-3 grid gap-6 md:grid-cols-[14rem_1fr]">
         <div>

@@ -15,18 +15,19 @@ const Flag = ({ svg }: { svg: string }) => (
   <img src={`data:image/svg+xml,${encodeURIComponent(svg)}`} alt="" width={21} height={14} className="rounded-sm" />
 );
 
-/** The languages inside a menu, with the one in use marked. */
+/** The languages inside a menu, as a list to pick from. */
 export function LanguageChoice({ locale, label }: { locale: Locale; label: string }) {
   return (
-    <div role="group" aria-label={label} className="border-t border-navy/10 py-1">
-      <p className="px-3 py-1 text-sm text-muted">{label}</p>
-      {languages.map((l) => (
-        <button key={l.id} type="button" lang={l.id} aria-pressed={l.id === locale} onClick={() => l.id !== locale && choose(l.id)}
-          className="flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-left hover:bg-mist aria-pressed:font-bold">
-          <Flag svg={l.flag} />{l.name}{l.id === locale && <span className="ml-auto" aria-hidden="true">✓</span>}
-        </button>
-      ))}
-    </div>
+    <label className="block border-t border-navy/10 px-3 py-2 text-sm text-muted">
+      {label}
+      <span className="mt-1 flex items-center gap-2">
+        <Flag svg={(languages.find((l) => l.id === locale) ?? languages[0]).flag} />
+        <select value={locale} onChange={(event) => choose(event.target.value as Locale)}
+          className="grow rounded-md border-2 border-navy/20 bg-white px-2 py-1 text-base text-navy">
+          {languages.map((l) => <option key={l.id} value={l.id} lang={l.id}>{l.name}</option>)}
+        </select>
+      </span>
+    </label>
   );
 }
 
@@ -39,29 +40,78 @@ export function DeleteButton({ label, question }: { label: string; question: str
   );
 }
 
-/** Shows the language in use; pressing it changes to the other one. */
+/** Shows the language in use; pressing it changes to the next one. */
 export function LanguageButton({ locale }: { locale: Locale }) {
-  const [current, other] = locale === "en" ? languages : [languages[1], languages[0]];
+  const at = Math.max(0, languages.findIndex((l) => l.id === locale));
+  const current = languages[at];
+  const next = languages[(at + 1) % languages.length];
   return (
-    <button type="button" title={other.name} aria-label={`${current.name} → ${other.name}`} onClick={() => choose(other.id)}
+    <button type="button" title={next.name} aria-label={`${current.name} → ${next.name}`} onClick={() => choose(next.id)}
       className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border-2 border-navy/30 px-2 py-1 font-display text-lg font-bold uppercase">
       <Flag svg={current.flag} />{current.id}
     </button>
   );
 }
 
-/** Excludes the owner's browser from the statistics. */
-export function MarkOwner() {
+/** Leaves this browser out of the statistics, or lets it in. The server reads the cookie for short links. */
+function exclude(yes: boolean) {
+  try {
+    localStorage.setItem("owner", yes ? "1" : "0");
+    document.cookie = `owner=1; path=/; max-age=${yes ? 31536000 : 0}; samesite=lax`;
+  } catch {
+    // Storage disabled.
+  }
+}
+
+/** Says whether this browser is counted and lets its user change it. It is left out until they ask. */
+export function OwnVisits({ t }: { t: { ownOut: string; ownIn: string; countMe: string; skipMe: string } }) {
+  const [counted, setCounted] = useState<boolean | null>(null);
   useEffect(() => {
+    let choice = false;
     try {
-      localStorage.setItem("owner", "1");
-      // Lets the server skip the owner's clicks on short links.
-      document.cookie = "owner=1; path=/; max-age=31536000; samesite=lax";
+      choice = localStorage.getItem("owner") === "0";
     } catch {
       // Storage disabled.
     }
+    exclude(!choice);
+    setCounted(choice);
   }, []);
-  return null;
+  if (counted === null) return null;
+  return (
+    <span>
+      {counted ? t.ownIn : t.ownOut}{" "}
+      <button type="button" className="cursor-pointer text-brand underline underline-offset-4"
+        onClick={() => {
+          exclude(counted);
+          setCounted(!counted);
+        }}>
+        {counted ? t.skipMe : t.countMe}
+      </button>
+    </span>
+  );
+}
+
+/** Calls back as soon as the server records something, while this tab is visible. */
+export function useServerNotice(onNotice: () => void) {
+  const latest = useRef(onNotice);
+  useEffect(() => {
+    latest.current = onNotice;
+  });
+  useEffect(() => {
+    let source: EventSource | undefined;
+    // A hidden tab lets go of its connection and takes a new one when it is looked at again.
+    const follow = () => {
+      source?.close();
+      source = document.hidden ? undefined : new EventSource("/dashboard/stream/");
+      if (source) source.onmessage = () => latest.current();
+    };
+    follow();
+    document.addEventListener("visibilitychange", follow);
+    return () => {
+      document.removeEventListener("visibilitychange", follow);
+      source?.close();
+    };
+  }, []);
 }
 
 /** A list that opens under its button and closes on a click outside or with Escape. */
