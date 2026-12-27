@@ -16,7 +16,8 @@ const field = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2
 const card = "rounded-lg border border-navy/10 bg-white p-5";
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { days: rawDays, error, deleted, path: rawPath, param, value, from, to } = await searchParams;
+  const { days: rawDays, error, deleted, path: rawPath, param, value, from, to, tab } = await searchParams;
+  const stats = tab === "stats";
   const locale = await getLocale();
   const t = text[locale];
 
@@ -63,13 +64,17 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const { totals } = report;
   const number = (n: number) => n.toLocaleString("en");
   const link = (next: Filter, when = period) => {
-    const query = new URLSearchParams(when);
+    const query = new URLSearchParams({ tab: "stats", ...when });
     for (const [key, val] of Object.entries(next)) if (val) query.set(key, val);
     return `/dashboard/?${query}`;
   };
   const filterQuery = new URLSearchParams(Object.entries(filter).filter((entry): entry is [string, string] => Boolean(entry[1])));
   const hidden = (values: Record<string, string>) => Object.entries(values).map(([name, val]) => <input key={name} type="hidden" name={name} value={val} />);
   const today = lastDays(1).to;
+  const tabs = [
+    { label: t.live, href: `/dashboard/?${filterQuery}`, current: !stats },
+    { label: t.statistics, href: link(filter), current: stats },
+  ];
   const byParam = (key: string) => (label: string) => link({ ...filter, param: key, value: label });
   const rankings = [
     [t.sources, report.sources], [t.referrers, report.referrers], [t.leadSources, report.leadSources],
@@ -90,24 +95,19 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       {deleted && <p role="status" className="mt-4 font-bold">{t.deleted}</p>}
 
-      {/* One filter row for everything below. */}
-      <div className="mt-6 flex flex-wrap items-end gap-3 text-base">
-        <nav className="flex flex-wrap gap-2">
-          {ranges.map((r) => (
-            <a key={r} href={link(filter, { days: String(r) })} aria-current={!custom && r === days ? "page" : undefined}
-              className="rounded-md border border-navy/20 bg-white px-3 py-2 aria-[current=page]:bg-navy aria-[current=page]:text-white">
-              {t.range.replace("{days}", String(r))}
-            </a>
-          ))}
-        </nav>
-        <form key={`${range.from}-${range.to}`} action="/dashboard/" method="get" className="flex flex-wrap items-end gap-2">
-          {hidden(Object.fromEntries(filterQuery))}
-          <label>{t.from}<input type="date" name="from" required max={today} defaultValue={range.from} className={field} /></label>
-          <label>{t.to}<input type="date" name="to" required max={today} defaultValue={range.to} className={field} /></label>
-          <button type="submit" className="cursor-pointer rounded-md bg-navy px-4 py-2 text-white">{t.showRange}</button>
-        </form>
+      <nav className="mt-6 flex gap-1 border-b border-navy/20 text-lg">
+        {tabs.map((item) => (
+          <a key={item.label} href={item.href} aria-current={item.current ? "page" : undefined}
+            className="-mb-px border-b-4 border-transparent px-4 py-2 font-semibold text-muted aria-[current=page]:border-brand aria-[current=page]:text-navy">
+            {item.label}
+          </a>
+        ))}
+      </nav>
+
+      {/* The address filter applies to both tabs. */}
+      <div className="mt-4 text-base">
         <form action="/dashboard/" method="get" className="flex items-end gap-2">
-          {hidden(period)}
+          {stats && hidden({ tab: "stats", ...period })}
           <label>{t.filterAddress}
             <input key={filter.path ?? ""} name="path" list="addresses" defaultValue={filter.path} placeholder="/prueba" className={field} />
           </label>
@@ -118,12 +118,30 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {activeFilter && (
         <p className="mt-3 text-base">
           {t.showing} <strong>{activeFilter}</strong>{" "}
-          <a href={link({})} className="ml-2 underline underline-offset-4">{t.clear}</a>
-          <span className="block text-muted">{t.filterNote}</span>
+          <a href={stats ? link({}) : "/dashboard/"} className="ml-2 underline underline-offset-4">{t.clear}</a>
+          {stats && <span className="block text-muted">{t.filterNote}</span>}
         </p>
       )}
 
-      <LivePanel key={filterQuery.toString()} query={filterQuery.toString()} t={t} />
+      {stats ? (
+        <>
+      <div className="mt-6 flex flex-wrap items-end gap-3 text-base">
+        <nav className="flex flex-wrap gap-2">
+          {ranges.map((r) => (
+            <a key={r} href={link(filter, { days: String(r) })} aria-current={!custom && r === days ? "page" : undefined}
+              className="rounded-md border border-navy/20 bg-white px-3 py-2 aria-[current=page]:bg-navy aria-[current=page]:text-white">
+              {t.range.replace("{days}", String(r))}
+            </a>
+          ))}
+        </nav>
+        <form key={`${range.from}-${range.to}`} action="/dashboard/" method="get" className="flex flex-wrap items-end gap-2">
+          {hidden({ tab: "stats", ...Object.fromEntries(filterQuery) })}
+          <label>{t.from}<input type="date" name="from" required max={today} defaultValue={range.from} className={field} /></label>
+          <label>{t.to}<input type="date" name="to" required max={today} defaultValue={range.to} className={field} /></label>
+          <button type="submit" className="cursor-pointer rounded-md bg-navy px-4 py-2 text-white">{t.showRange}</button>
+        </form>
+      </div>
+
 
       <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
         <Stat label={t.visitors} value={number(totals.visitors)} />
@@ -201,6 +219,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </form>
       </div>
       <p className="mt-4 text-base text-muted">{t.note}</p>
+        </>
+      ) : (
+        <LivePanel key={filterQuery.toString()} query={filterQuery.toString()} t={t} />
+      )}
     </main>
   );
 }

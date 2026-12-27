@@ -27,5 +27,5 @@ export async function removeStatistics(form: FormData) {
   // Deleting everything must be asked for explicitly, never by a missing field.
   if (path) await deleteStatistics(normalizePath(path));
   else if (form.get("all") === "yes") await deleteStatistics();
-  redirect("/dashboard/?deleted=1");
+  redirect("/dashboard/?tab=stats&deleted=1");
 }
