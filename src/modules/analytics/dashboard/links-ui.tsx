@@ -100,9 +100,19 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel }: {
   const [chosen, setChosen] = useState<string[]>(() => from?.tags.split(",").filter(Boolean) ?? []);
   const [draft, setDraft] = useState("");
   const [newFolder, setNewFolder] = useState(false);
+  // Folders typed in this form, offered in the list before the link is saved.
+  const [created, setCreated] = useState<string[]>([]);
+  const keepFolder = () => {
+    const name = values.folder.trim();
+    if (name) setCreated((list) => [...new Set([...list, name])]);
+    setValues((v) => ({ ...v, folder: name }));
+    setNewFolder(false);
+  };
+  // The row of parameters to put the cursor on once it is drawn.
+  const focusRow = useRef<[number, number] | null>(null);
   const [enabled, setEnabled] = useState(from ? Boolean(from.enabled) : true);
   const [rows, setRows] = useState<[string, string][]>(() => [...new URLSearchParams(from?.params ?? "")]);
-  const [sample, setSample] = useState("fbclid=abc123");
+  const [sample, setSample] = useState("");
   const params = new URLSearchParams(rows.filter(([key]) => key.trim())).toString();
 
   const bind = (name: string) => ({
@@ -199,10 +209,16 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel }: {
               set("folder", event.target.value === "+" ? "" : event.target.value);
             }}>
             <option value="">{t.noFolder}</option>
-            {folders.map((f) => <option key={f} value={f}>📁 {f}</option>)}
+            {[...new Set([...folders, ...created, ...(newFolder || !values.folder ? [] : [values.folder])])].map((f) => <option key={f} value={f}>📁 {f}</option>)}
             <option value="+">+ {t.newFolder}</option>
           </select>
-          {newFolder && <input className={field} autoFocus maxLength={80} placeholder={t.newFolder} aria-label={t.newFolder} value={values.folder} onChange={(event) => set("folder", event.target.value)} />}
+          {newFolder && <input className={field} autoFocus maxLength={80} placeholder={t.newFolder} aria-label={t.newFolder} value={values.folder} onChange={(event) => set("folder", event.target.value)} onBlur={keepFolder}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") return;
+              // Enter keeps the folder; it must not save the whole link.
+              event.preventDefault();
+              keepFolder();
+            }} />}
           <input type="hidden" name="folder" value={values.folder} />
         </Field>
       </div>
@@ -214,12 +230,30 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel }: {
           <div key={index} className="mt-1 flex items-center gap-2">
             {[0, 1].map((part) => (
               <input key={part} className={`${field} min-w-0`} maxLength={200} value={row[part]} aria-label={part ? t.value : t.key} placeholder={part ? t.value : t.key}
+                ref={(input) => {
+                  if (input && focusRow.current?.[0] === index && focusRow.current[1] === part) {
+                    input.focus();
+                    focusRow.current = null;
+                  }
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter") return;
+                  event.preventDefault();
+                  if (!row[0].trim()) return;
+                  // From the name to its value; from the value to a new parameter below.
+                  if (part === 0 && !row[1]) return event.currentTarget.parentElement?.querySelectorAll("input")[1].focus();
+                  focusRow.current = [index + 1, 0];
+                  setRows([...rows.slice(0, index + 1), ["", ""], ...rows.slice(index + 1)]);
+                }}
                 onChange={(event) => setRows(rows.map((r, i) => (i === index ? (part ? [r[0], event.target.value] : [event.target.value, r[1]]) : r)))} />
             ))}
             <button type="button" className={action} title={t.removeParam} aria-label={t.removeParam} onClick={() => setRows(rows.filter((_, i) => i !== index))}>✕</button>
           </div>
         ))}
-        <button type="button" className={`mt-2 ${chip}`} onClick={() => setRows([...rows, ["", ""]])}>+ {t.addParam}</button>
+        <button type="button" className={`mt-2 ${chip}`} onClick={() => {
+          focusRow.current = [rows.length, 0];
+          setRows([...rows, ["", ""]]);
+        }}>+ {t.addParam}</button>
       </fieldset>
 
       <p className="relative font-semibold md:col-span-2">{t.utm}<Hint text={t.help.utm} /></p>
@@ -245,7 +279,8 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel }: {
 
       <div className="rise rounded-xl bg-mist p-3 md:col-span-2">
         <Field id="link-sample" label={t.sample} hint={t.help.sample}>
-          <input id="link-sample" className={field} value={sample} onChange={(event) => setSample(event.target.value)} />
+          <input id="link-sample" className={field} value={sample} placeholder="fbclid=abc123" onChange={(event) => setSample(event.target.value)}
+            onKeyDown={(event) => event.key === "Enter" && event.preventDefault()} />
         </Field>
         <p className="relative mt-2 text-sm font-semibold">{t.preview}<Hint text={t.help.preview} /></p>
         <p className="break-all text-sm" aria-live="polite">{preview || "—"}</p>
@@ -301,17 +336,17 @@ function Destination({ slug, target, open, locale }: { slug: string; target: str
     fetch(`/dashboard/check/?slug=${encodeURIComponent(slug)}`, { signal: stop.signal, cache: "no-store" })
       .then((response) => (response.ok ? response.json() : Promise.reject()))
       .then(setResult)
-      .catch(() => !stop.signal.aborted && setResult({ health: "offline" }));
+      .catch(() => !stop.signal.aborted && setResult({ health: "unverified" }));
     return () => stop.abort();
   }, [open, slug, target]);
 
   const looks: Record<Health, [string, Glyph]> = {
-    online: ["bg-[#006300]/10 text-[#006300]", "check"], restricted: ["bg-[#b45309]/10 text-[#b45309]", "globe"],
+    online: ["bg-[#006300]/10 text-[#006300]", "check"], unverified: ["bg-[#fab219]/20 text-[#8a4b00]", "warning"],
     missing: ["bg-brand/10 text-brand", "search"], error: ["bg-brand/10 text-brand", "server"], offline: ["bg-brand/10 text-brand", "clock"],
   };
   const [look, icon] = result ? looks[result.health] : ["bg-mist text-muted", "refresh" as Glyph];
   return (
-    <span role="status" title={t.help.health} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-sm font-semibold ${look}`}>
+    <span role="status" tabIndex={0} title={result ? t.healthHelp[result.health] : t.help.health} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-sm font-semibold ${look}`}>
       <span className={`inline-flex ${result ? "rise" : "motion-safe:animate-spin"}`}><Icon name={icon} className="size-3.5" /></span>
       {result ? t.health[result.health] : t.health.checking}
       {result?.status && result.health !== "online" ? ` (${result.status})` : ""}

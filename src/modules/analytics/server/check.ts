@@ -2,7 +2,11 @@
 import { lookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
 
-export type Health = "online" | "restricted" | "missing" | "error" | "offline";
+/** "unverified" is a doubt, not a failure: many sites turn away automatic checks while working for people. */
+export type Health = "online" | "unverified" | "missing" | "error" | "offline";
+
+// Answers that mean the address really cannot be reached.
+const unreachable = ["ENOTFOUND", "ECONNREFUSED", "EHOSTUNREACH", "ENETUNREACH"];
 
 // A destination must never make the server call itself or its private network.
 const internal = new BlockList();
@@ -31,11 +35,13 @@ export async function checkUrl(target: string): Promise<{ health: Health; status
         url = new URL(next, url);
         continue;
       }
-      const health: Health = status < 400 ? "online" : [401, 403, 405, 429, 999].includes(status) ? "restricted" : [404, 410].includes(status) ? "missing" : "error";
+      // Other refusals (400, 403, 429, 503, 999...) are how sites usually answer robots.
+      const health: Health = status < 400 ? "online" : status === 404 || status === 410 ? "missing" : status >= 500 && status < 600 && status !== 503 ? "error" : "unverified";
       return { health, status };
     }
-    return { health: "error" };
-  } catch {
-    return { health: "offline" };
+    return { health: "unverified" };
+  } catch (error) {
+    const { code, cause } = error as { code?: string; cause?: { code?: string } };
+    return { health: unreachable.includes(cause?.code ?? code ?? "") ? "offline" : "unverified" };
   }
 }
