@@ -8,6 +8,7 @@ import { isExpired, targetUrl } from "../server/shortlinks";
 import { InfoTip, RankingCard, Stat } from "./charts";
 import { headings, infoFor } from "./info";
 import { ClickStream, Conversions } from "./links-activity";
+import { dayIn } from "../shared/time";
 import { periodDays, type Period } from "../shared/period";
 import { linksText } from "./links-text";
 import { text } from "./text";
@@ -17,17 +18,19 @@ import { TrendChart } from "./visuals";
 const card = "relative rounded-2xl border border-navy/10 bg-white p-5 shadow-sm";
 const date = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2 text-base";
 
-export async function LinksView({ locale, params, showIps, canEdit, context, period: chosen, eye, bot, showBots }: { eye: React.ReactNode; bot: React.ReactNode; showBots: boolean; period: Period; context: Context; locale: Locale; params: Record<string, string | undefined>; showIps: boolean; canEdit: boolean }) {
+export async function LinksView({ locale, params, showIps, canEdit, context, period: chosen, zone, eye, bot, showBots }: { zone: string; eye: React.ReactNode; bot: React.ReactNode; showBots: boolean; period: Period; context: Context; locale: Locale; params: Record<string, string | undefined>; showIps: boolean; canEdit: boolean }) {
   const t = linksText[locale];
   const { live, days, custom, params: period } = chosen;
-  const range = custom ?? lastDays(live ? 2 : days);
+  const local = dayIn(zone);
+  const today = local(Date.now());
+  const range = custom ?? lastDays(live ? 2 : days, today);
   const links = await contextLinks(context);
   // In the general view each link says which business it belongs to.
   const space = (id: string) => (context.workspace ? "" : (context.choices.find((w) => w.id === id)?.name ?? ""));
   const selected = links.find((l) => l.slug === params.link)?.slug;
   const editing = canEdit ? links.find((l) => l.slug === params.edit) : undefined;
   const template = canEdit ? links.find((l) => l.slug === params.copy) : undefined;
-  const report = await getLinkReport(range, links.map((l) => l.slug), selected, live);
+  const report = await getLinkReport(range, local, links.map((l) => l.slug), selected, live);
   const expired = new Set((await Promise.all(links.map(async (l) => ((await isExpired(l)) ? l.slug : "")))).filter(Boolean));
   const href = (extra: Record<string, string>) => `/dashboard/?${new URLSearchParams({ view: "links", ...period, ...extra })}`;
   const place = await placeLookup(locale, [...report.stream, ...report.conversions].map((row) => row.ip));
@@ -73,8 +76,8 @@ export async function LinksView({ locale, params, showIps, canEdit, context, per
         <form key={`${range.from}-${range.to}`} action="/dashboard/" method="get" className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="view" value="links" />
           {selected && <input type="hidden" name="link" value={selected} />}
-          <label>{s.from}<input type="date" name="from" required max={lastDays(1).to} defaultValue={range.from} className={date} /></label>
-          <label>{s.to}<input type="date" name="to" required max={lastDays(1).to} defaultValue={range.to} className={date} /></label>
+          <label>{s.from}<input type="date" name="from" required max={today} defaultValue={range.from} className={date} /></label>
+          <label>{s.to}<input type="date" name="to" required max={today} defaultValue={range.to} className={date} /></label>
           <button type="submit" className="cursor-pointer rounded-md border-2 border-navy bg-navy px-4 py-2 text-white">{s.showRange}</button>
         </form>
       </div>

@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ES, US } from "country-flag-icons/string/3x2";
 import { localeCookie, type Locale } from "../config";
@@ -130,6 +131,18 @@ export function useServerNotice(onNotice: () => void) {
   }, []);
 }
 
+/** Tells the server the time zone of this computer, and reloads the figures if it was counting with another. */
+export function LocalZone({ current }: { current: string }) {
+  const router = useRouter();
+  useEffect(() => {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!zone || zone === current) return;
+    document.cookie = `tz=${encodeURIComponent(zone)}; path=/dashboard; max-age=31536000; samesite=lax`;
+    router.refresh();
+  }, [current, router]);
+  return null;
+}
+
 /** A list that opens under its button and closes on a click outside or with Escape. */
 export function Menu({ trigger, label, current, children }: { trigger: React.ReactNode; label: string; current: boolean; children: React.ReactNode }) {
   const box = useRef<HTMLDetailsElement>(null);
@@ -186,7 +199,10 @@ export function KeepSignedIn() {
 
 /** The server does not know the owner's time zone, the browser does. */
 export function LocalTime({ value }: { value: string }) {
-  return <time dateTime={value} suppressHydrationWarning>{new Date(value).toLocaleString()}</time>;
+  // Written in the browser only: the server does not know the clock of whoever is looking.
+  const [shown, setShown] = useState("");
+  useEffect(() => setShown(new Date(value).toLocaleString()), [value]);
+  return <time dateTime={value}>{shown}</time>;
 }
 
 /** A choice kept in a cookie until the browser is closed. Off by default. */

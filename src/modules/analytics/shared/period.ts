@@ -7,9 +7,9 @@ export const periodDays = [7, 30, 90];
 export type Period = { live: boolean; days: number; custom?: Range; params: Record<string, string> };
 
 /** What the address asks for; when it says nothing, the choice remembered from before. */
-export function periodOf(query: Record<string, string | undefined>, saved = ""): Period {
+export function periodOf(today: string, query: Record<string, string | undefined>, saved = ""): Period {
   const asked = query.live || query.days || query.from ? query : Object.fromEntries(new URLSearchParams(saved));
-  const custom = asked.live ? undefined : customRange(asked.from, asked.to);
+  const custom = asked.live ? undefined : customRange(today, asked.from, asked.to);
   if (custom) return { live: false, days: 30, custom, params: custom };
   const days = Number(asked.days);
   if (!asked.live && periodDays.includes(days)) return { live: false, days, params: { days: String(days) } };

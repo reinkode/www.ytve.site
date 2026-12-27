@@ -5,11 +5,12 @@ import { listAccess, outcomes, recordAccess } from "../server/access";
 import { normalizePath } from "../server/address";
 import { isDatabaseConfigured } from "../server/db";
 import { withFlags } from "../server/language";
+import { dayIn, validZone, ZONE_COOKIE } from "../shared/time";
 import { PERIOD_COOKIE, periodDays, periodOf } from "../shared/period";
 import { getReport, lastDays, type Filter } from "../server/report";
 import { login, logout, removeStatistics } from "./actions";
 import { InfoTip, RankingCard, Stat, type Tip } from "./charts";
-import { DeleteButton, EyeButton, KeepSignedIn, LanguageButton, LanguageChoice, LocalTime, Menu, OwnVisits, RememberPeriod, RobotButton, WorkspaceSwitch } from "./controls";
+import { DeleteButton, EyeButton, KeepSignedIn, LanguageButton, LanguageChoice, LocalTime, LocalZone, Menu, OwnVisits, RememberPeriod, RobotButton, WorkspaceSwitch } from "./controls";
 import { LivePanel } from "./live";
 import { Icon, ValueIcon, type Glyph } from "./icons";
 import { locate } from "../server/geo";
@@ -86,11 +87,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const log = accessLog ? await listAccess(result, user).catch(() => []) : [];
   const logHref = (next: string) => `/dashboard/?${new URLSearchParams({ view: "access", ...(next && { result: next }), ...(user && { user }) })}`;
 
+  // Days are those of the computer looking at the dashboard, which tells its zone in a cookie.
+  const zone = validZone((await cookies()).get(ZONE_COOKIE)?.value);
+  const local = dayIn(zone);
+  const today = local(Date.now());
   // Without a chosen period the dashboard shows what is happening now.
-  const chosen = periodOf(query, (await cookies()).get(PERIOD_COOKIE)?.value);
+  const chosen = periodOf(today, query, (await cookies()).get(PERIOD_COOKIE)?.value);
   const { days, custom, params: period } = chosen;
   const stats = !linksPage && !config && !profile && !chosen.live;
-  const range = custom ?? lastDays(days);
+  const range = custom ?? lastDays(days, today);
   const filter: Filter = {
     path: rawPath ? normalizePath(rawPath) : undefined,
     param: param && value ? param : undefined,
@@ -100,7 +105,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const showIps = canSeeIps && (await cookies()).get("show_ip")?.value === "1";
   const showBots = (await cookies()).get("show_bots")?.value === "1";
   const mask = (value: string) => (!value ? "–" : showIps ? value : "••••••");
-  const report = await getReport(range, filter, workspace?.paths).catch((e) => {
+  const report = await getReport(range, local, filter, workspace?.paths).catch((e) => {
     console.error("Dashboard error:", e instanceof Error ? e.message : e);
     return null;
   });
@@ -115,7 +120,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   };
   const filterQuery = new URLSearchParams(Object.entries(filter).filter((entry): entry is [string, string] => Boolean(entry[1])));
   const hidden = (values: Record<string, string>) => Object.entries(values).map(([name, val]) => <input key={name} type="hidden" name={name} value={val} />);
-  const today = lastDays(1).to;
   const liveHref = `/dashboard/?${new URLSearchParams([["live", "1"], ...filterQuery])}`;
   const byParam = (key: string) => (label: string) => link({ ...filter, param: key, value: label });
   const tip = (key: string, title = key): Tip => ({ title, rows: infoFor(locale, key).map((value, i) => [headings[locale][i], value]) });
@@ -179,6 +183,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <main className="container-page py-6">
       <KeepSignedIn />
+      <LocalZone current={zone} />
       {!accessLog && !config && !profile && <RememberPeriod value={new URLSearchParams(period).toString()} />}
       <header className="border-b border-navy/10">
         <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 pb-3">
@@ -219,7 +224,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </header>
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-sm">
-        <p className="text-muted">{t.note} <OwnVisits t={t} /></p>
+        <p className="text-muted">{t.note.replace("{zone}", zone.replaceAll("_", " "))} <OwnVisits t={t} /></p>
         {canDelete && (
           <div className="flex flex-wrap gap-4">
             {filter.path && (
@@ -283,7 +288,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </>
         )
       ) : linksPage ? (
-        <LinksView eye={eye} bot={bot} showBots={showBots} period={chosen} context={context} locale={locale} params={query} showIps={showIps} canEdit={canEdit} />
+        <LinksView zone={zone} eye={eye} bot={bot} showBots={showBots} period={chosen} context={context} locale={locale} params={query} showIps={showIps} canEdit={canEdit} />
       ) : accessLog ? (
         <section className={`mt-4 ${card}`}>
           <div className="flex items-start justify-between gap-3">
@@ -358,7 +363,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         )}
       </div>
       <div className="mt-2 flex items-center justify-between gap-3 text-sm text-muted">
-        <p className="flex items-center gap-1"><ValueIcon kind="robot" value="" />{t.withBotsNote}</p>
+        <p className="flex flex-wrap items-center gap-1"><ValueIcon kind="robot" value="" />{t.withBotsNote} /<Icon name="total" className="size-3.5" />{t.totalNote}</p>
         {bot}
       </div>
       {report.truncated && <p className="mt-2 text-base text-muted">{t.truncated}</p>}

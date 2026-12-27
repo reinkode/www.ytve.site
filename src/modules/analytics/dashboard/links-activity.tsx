@@ -36,7 +36,7 @@ export function ClickStream({ locale, rows, showIps, showBots, actions }: { loca
   const columns = [t.link, t.when, t.visitor, t.country, t.referrer, "utm_source", t.browser, t.device, ...(showIps ? ["IP"] : [])];
 
   const download = () => {
-    const lines = [columns, ...shown.map((r) => [`/${r.slug}`, r.at, r.robot || t.human, r.country, r.referrer, r.utm, r.browser, r.device, ...(showIps ? [r.ip] : [])])];
+    const lines = [columns, ...shown.map((r) => [`/${r.slug}`, new Date(r.at).toLocaleString(), r.robot || t.human, r.country, r.referrer, r.utm, r.browser, r.device, ...(showIps ? [r.ip] : [])])];
     const url = URL.createObjectURL(new Blob(["\ufeff" + lines.map((line) => line.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
     Object.assign(document.createElement("a"), { href: url, download: "clicks.csv" }).click();
     URL.revokeObjectURL(url);

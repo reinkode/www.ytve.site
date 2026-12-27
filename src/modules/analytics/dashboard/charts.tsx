@@ -33,6 +33,7 @@ export function Stat({ label, value, tip, icon, suffix = "", previous, previousL
           <Icon name="robot" className="size-3.5" />
           <span className="sr-only">{withBotsLabel}: </span>
           {typeof bots === "number" ? bots.toLocaleString("en") : bots} / {typeof withBots === "number" ? withBots.toLocaleString("en") : withBots}
+          <Icon name="total" className="size-3.5" />
         </p>}
       </div>
       {change !== null && (

@@ -8,7 +8,7 @@ const en = {
   errors: { password: "Wrong password.", locked: "Too many attempts. Wait 15 minutes." } as Record<string, string>,
   range: "Last {days} days", from: "From", to: "To", showRange: "Show dates",
   live: "Live",
-  accessLog: "Access log", uniqueIps: "Unique IP Visitors", uniqueAgents: "Unique Agent Visitors", withBots: "Robots / robots and people", withBotsNote: "Next to each number: robots only / robots and people together.", vsPrevious: "vs. previous period", showBots: "Show robots", hideBots: "Hide robots", robotLog: "Robot visits", robot: "Robot", uniqueShare: "Unique visitors per visit", allVisits: "All visits, robots included", humanShare: "People", robotShare: "Robots", showIps: "Show IP addresses", hideIps: "Hide IP addresses", robotsHidden: "Hidden. Press the robot button to see them.", ipsHidden: "Hidden. Press the eye button to see them.", ip: "IP address", ips: "IP addresses (page views from each)", date: "Date", result: "Result", browser: "Browser",
+  accessLog: "Access log", uniqueIps: "Unique IP Visitors", uniqueAgents: "Unique Agent Visitors", withBots: "Robots / robots and people", withBotsNote: "Next to each number: robots only", totalNote: "robots and people together.", vsPrevious: "vs. previous period", showBots: "Show robots", hideBots: "Hide robots", robotLog: "Robot visits", robot: "Robot", uniqueShare: "Unique visitors per visit", allVisits: "All visits, robots included", humanShare: "People", robotShare: "Robots", showIps: "Show IP addresses", hideIps: "Hide IP addresses", robotsHidden: "Hidden. Press the robot button to see them.", ipsHidden: "Hidden. Press the eye button to see them.", ip: "IP address", ips: "IP addresses (page views from each)", date: "Date", result: "Result", browser: "Browser",
   allEvents: "All",
   accessNote: "Last 100 entries, kept for 90 days. These are not counted in the statistics.",
   outcomes: { opened: "Opened the dashboard", ok: "Signed in", wrong: "Wrong password", locked: "Blocked (too many attempts)" } as Record<string, string>, activeNow: "Visitors in the last 5 minutes", lastHalfHour: "Page views in the last 30 minutes", latest: "Latest visits", time: "Time", source: "Source", device: "Device", updates: "Updates every 10 seconds", updateError: "Could not update. Retrying…", views: "Page views", visitors: "Visitors",
@@ -23,7 +23,7 @@ const en = {
   confirmRemoveAll: "Delete ALL statistics, from all dates and addresses? This cannot be undone. This browser will be counted again.",
   deleted: "Statistics deleted.", truncated: "Only the latest 50,000 events are counted.",
   filterNote: "Subscribe clicks, video plays and leads count the visitors who arrived through this filter.",
-  note: "Days are in UTC.", ownOut: "This browser is not counted in the statistics.", ownIn: "This browser is being counted in the statistics.", countMe: "Count it", skipMe: "Stop counting it",
+  note: "Days and times follow this computer's clock ({zone}).", ownOut: "This browser is not counted in the statistics.", ownIn: "This browser is being counted in the statistics.", countMe: "Count it", skipMe: "Stop counting it",
 };
 
 export const text: Record<Locale, typeof en> = {
@@ -36,7 +36,7 @@ export const text: Record<Locale, typeof en> = {
     errors: { password: "Contraseña incorrecta.", locked: "Demasiados intentos. Espera 15 minutos." },
     range: "Últimos {days} días", from: "Desde", to: "Hasta", showRange: "Ver fechas",
     live: "En vivo",
-    accessLog: "Accesos", uniqueIps: "Visitantes únicos por IP", uniqueAgents: "Visitantes únicos por navegador", withBots: "Robots / robots y personas", withBotsNote: "Junto a cada número: solo robots / robots y personas sumados.", vsPrevious: "vs. periodo anterior", showBots: "Mostrar robots", hideBots: "Ocultar robots", robotLog: "Visitas de robots", robot: "Robot", uniqueShare: "Visitantes únicos por visita", allVisits: "Visitas totales con robots", humanShare: "Personas", robotShare: "Robots", showIps: "Mostrar las IP", hideIps: "Ocultar las IP", robotsHidden: "Ocultos. Pulsa el botón del robot para verlos.", ipsHidden: "Ocultas. Pulsa el botón del ojo para verlas.", ip: "Dirección IP", ips: "Direcciones IP (páginas vistas desde cada una)", date: "Fecha", result: "Resultado", browser: "Navegador",
+    accessLog: "Accesos", uniqueIps: "Visitantes únicos por IP", uniqueAgents: "Visitantes únicos por navegador", withBots: "Robots / robots y personas", withBotsNote: "Junto a cada número: solo robots", totalNote: "robots y personas sumados.", vsPrevious: "vs. periodo anterior", showBots: "Mostrar robots", hideBots: "Ocultar robots", robotLog: "Visitas de robots", robot: "Robot", uniqueShare: "Visitantes únicos por visita", allVisits: "Visitas totales con robots", humanShare: "Personas", robotShare: "Robots", showIps: "Mostrar las IP", hideIps: "Ocultar las IP", robotsHidden: "Ocultos. Pulsa el botón del robot para verlos.", ipsHidden: "Ocultas. Pulsa el botón del ojo para verlas.", ip: "Dirección IP", ips: "Direcciones IP (páginas vistas desde cada una)", date: "Fecha", result: "Resultado", browser: "Navegador",
     allEvents: "Todos",
     accessNote: "Últimos 100 registros, se guardan 90 días. No cuentan en las estadísticas.",
     outcomes: { opened: "Abrió el panel", ok: "Inició sesión", wrong: "Contraseña incorrecta", locked: "Bloqueado (demasiados intentos)" }, activeNow: "Visitantes en los últimos 5 minutos", lastHalfHour: "Páginas vistas en los últimos 30 minutos", latest: "Últimas visitas", time: "Hora", source: "Origen", device: "Dispositivo", updates: "Se actualiza cada 10 segundos", updateError: "No se pudo actualizar. Reintentando…", views: "Páginas vistas", visitors: "Visitantes",
@@ -51,6 +51,6 @@ export const text: Record<Locale, typeof en> = {
     confirmRemoveAll: "¿Borrar TODAS las estadísticas, de todas las fechas y direcciones? No se puede deshacer. Este navegador volverá a contarse.",
     deleted: "Estadísticas borradas.", truncated: "Solo se cuentan los últimos 50.000 eventos.",
     filterNote: "Las suscripciones, videos y contactos cuentan a los visitantes que llegaron con este filtro.",
-    note: "Los días están en UTC.", ownOut: "Este navegador no se cuenta en las estadísticas.", ownIn: "Este navegador se está contando en las estadísticas.", countMe: "Contarlo", skipMe: "Dejar de contarlo",
+    note: "Los días y las horas siguen el reloj de este equipo ({zone}).", ownOut: "Este navegador no se cuenta en las estadísticas.", ownIn: "Este navegador se está contando en las estadísticas.", countMe: "Contarlo", skipMe: "Dejar de contarlo",
   },
 };

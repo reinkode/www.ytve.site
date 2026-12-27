@@ -154,8 +154,8 @@ const entries: Record<string, Record<Locale, Info>> = {
     es: ["Programas que visitan: buscadores, vistas previas de enlaces, herramientas.", "Muestra quién indexa o previsualiza tu web.", "Se reconocen por su identificación; uno que finja ser un navegador pasa inadvertido. Se guardan 90 días."],
   },
   daily: {
-    en: ["Page views on each day.", "Shows peaks after you publish or promote something.", "Grouped by UTC date."],
-    es: ["Páginas vistas cada día.", "Muestra los picos tras publicar o promocionar algo.", "Agrupadas por fecha UTC."],
+    en: ["Page views on each day.", "Shows peaks after you publish or promote something.", "Grouped by the date on this computer."],
+    es: ["Páginas vistas cada día.", "Muestra los picos tras publicar o promocionar algo.", "Agrupadas por la fecha de este equipo."],
   },
   addresses: {
     en: ["Each address people opened, without language or parameters.", "Shows which pages or shared links get visits.", "Taken from the address bar."],
