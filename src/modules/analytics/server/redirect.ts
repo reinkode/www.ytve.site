@@ -18,8 +18,8 @@ export async function shortlinkRedirect(request: NextRequest, event: NextFetchEv
     if (!(await isExpired(link))) {
       target = targetUrl(link, request.headers.get("user-agent") ?? "", search);
       status = link.status;
-      // The owner's own clicks are not counted.
-      if (!request.cookies.has("owner")) {
+      // The owner's own clicks are not counted, nor those made to try a link from the dashboard.
+      if (!request.cookies.has("owner") && !request.cookies.has("skip")) {
         const query = new URL(target).search;
         let referrer = "";
         try {

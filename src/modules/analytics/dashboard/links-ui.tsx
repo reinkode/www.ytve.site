@@ -325,6 +325,11 @@ export type LinkItem = Shortlink & { clicks: number; expired: boolean; space: st
 
 const square = "group/act inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-navy/15 bg-white transition hover:border-brand hover:text-brand";
 
+/** Marks the visit about to be made as a test: for a minute, this browser's opening of the link is not counted. */
+function skipNextClick(slug: string) {
+  document.cookie = `skip=1; path=/${slug}; max-age=60; samesite=lax`;
+}
+
 /** Whether the destination answers, asked again every time the list is opened. */
 function Destination({ slug, target, open, locale }: { slug: string; target: string; open: boolean; locale: Locale }) {
   const t = linksText[locale];
@@ -417,7 +422,8 @@ export function LinkList({ locale, links, base, open, selected, canEdit }: { loc
                   <span title={t.help.copy} className="text-sm">
                     <CopyButton value={short} label={<><Icon name="copy" /><span className="sr-only">{t.copy}</span></>} done={<><Icon name="check" className="size-4 text-[#006300]" /><span className="sr-only">{t.copied}</span></>} />
                   </span>
-                  <a href={stateOf(link) === "active" ? short : link.target} target="_blank" rel="noopener noreferrer" title={t.help.test} aria-label={t.help.test} className={square}>
+                  <a href={stateOf(link) === "active" ? short : link.target} target="_blank" rel="noopener noreferrer" title={t.help.test} aria-label={t.help.test} className={square}
+                    onClick={() => skipNextClick(link.slug)} onAuxClick={() => skipNextClick(link.slug)} onContextMenu={() => skipNextClick(link.slug)}>
                     <Label icon="direct" move="group-hover/act:-translate-y-0.5 group-hover/act:translate-x-0.5">{null}</Label>
                   </a>
                   {link.title && <span className="text-muted">· {link.title}</span>}
