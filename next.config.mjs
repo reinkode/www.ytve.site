@@ -2,6 +2,8 @@
 const nextConfig = {
   trailingSlash: true,
   images: { unoptimized: true },
+  // The CDN in front of Hostinger can change the Host header seen by Server Actions.
+  experimental: { serverActions: { allowedOrigins: ["www.ytve.site", "ytve.site"] } },
   async redirects() {
     return [
       // The bare domain goes to the main one.

@@ -1,27 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isLocale } from "@/i18n/config";
+import { recordEvent } from "@/lib/analytics";
 import { brevoConfig, saveLead } from "@/lib/brevo";
+import { clientIp, createLimiter } from "@/lib/rate-limit";
 
-// Basic abuse protection: a few requests per visitor, kept in memory.
-const WINDOW_MS = 10 * 60 * 1000;
-const MAX_REQUESTS = 5;
-const hits = new Map<string, number[]>();
-
-function isRateLimited(ip: string) {
-  const now = Date.now();
-  if (hits.size > 5000) hits.clear();
-  const recent = (hits.get(ip) ?? []).filter((time) => now - time < WINDOW_MS);
-  recent.push(now);
-  hits.set(ip, recent);
-  return recent.length > MAX_REQUESTS;
-}
+// Basic abuse protection: a few requests per visitor.
+const isRateLimited = createLimiter(5, 10 * 60 * 1000);
 
 const reply = (status: number) => NextResponse.json({ ok: status === 200 }, { status });
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
 export async function POST(request: NextRequest) {
   if (!brevoConfig()) return reply(503);
-  if (isRateLimited(request.headers.get("x-forwarded-for")?.split(",")[0] ?? "unknown")) return reply(429);
+  if (isRateLimited(clientIp(request.headers))) return reply(429);
 
   const body = await request.json().catch(() => null);
   if (!body) return reply(400);
@@ -44,6 +35,7 @@ export async function POST(request: NextRequest) {
 
   try {
     await saveLead({ email, name, message, locale });
+    await recordEvent(request.headers, "lead", { path: `/${locale}/`, lang: locale });
     return reply(200);
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);

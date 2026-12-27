@@ -27,6 +27,15 @@ It only appears when these variables exist at build time (see `.env.example`):
 
 Set them in Hostinger (Node.js app, environment variables) and redeploy.
 
+## Dashboard and short links
+`/dashboard` shows visitor statistics and manages tracked links (`/go/<name>/`) with UTM parameters.
+Statistics are first-party and cookieless. It needs these variables:
+
+- `DATABASE_URL`: MySQL connection string (created by Hostinger). Tables are created automatically.
+- `DASHBOARD_PASSWORD`: 12 characters or more.
+
+Local test without MySQL: set `SQLITE_PATH=local.db` and `DASHBOARD_PASSWORD`.
+
 ## Publish to Hostinger
 It runs as a Node.js app connected to GitHub: every `git push` to `master` is built there.
 

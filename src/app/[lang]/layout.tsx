@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
+import Tracker from "@/components/Tracker";
 import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/barlow-condensed/700.css";
 import "@fontsource/barlow-condensed/800.css";
@@ -47,6 +48,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
     <html lang={lang}>
       <body>
         {children}
+        <Tracker locale={lang} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
       </body>
     </html>

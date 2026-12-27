@@ -17,7 +17,7 @@ export default function Video({ id, title, playLabel, priority = false, vertical
           allowFullScreen
         />
       ) : (
-        <button type="button" onClick={() => setActive(true)} className="group absolute inset-0 h-full w-full cursor-pointer" aria-label={`${playLabel}: ${title}`}>
+        <button type="button" data-track="video" onClick={() => setActive(true)} className="group absolute inset-0 h-full w-full cursor-pointer" aria-label={`${playLabel}: ${title}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={`https://i.ytimg.com/vi/${id}/${vertical ? "oar2" : "maxresdefault"}.jpg`}

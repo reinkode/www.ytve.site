@@ -1,0 +1,48 @@
+// Server-only database access. MySQL in production (DATABASE_URL), SQLite for local tests (SQLITE_PATH).
+import mysql from "mysql2/promise";
+
+export type Row = Record<string, string | number | null>;
+type Value = string | number | null;
+type Query = (sql: string, params?: Value[]) => Promise<Row[]>;
+
+export const isDatabaseConfigured = () => Boolean(process.env.DATABASE_URL || process.env.SQLITE_PATH);
+
+async function connect(): Promise<Query> {
+  let query: Query;
+  let autoId = "BIGINT AUTO_INCREMENT PRIMARY KEY";
+  if (process.env.DATABASE_URL) {
+    const pool = mysql.createPool({ uri: process.env.DATABASE_URL, connectionLimit: 5, connectTimeout: 10_000, charset: "utf8mb4" });
+    query = async (sql, params = []) => {
+      const [rows] = await pool.execute(sql, params);
+      return Array.isArray(rows) ? (rows as Row[]) : [];
+    };
+  } else {
+    const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
+    const database = new DatabaseSync(process.env.SQLITE_PATH!);
+    autoId = "INTEGER PRIMARY KEY AUTOINCREMENT";
+    query = async (sql, params = []) => database.prepare(sql).all(...params) as Row[];
+  }
+
+  await query(`CREATE TABLE IF NOT EXISTS links (
+    slug VARCHAR(64) PRIMARY KEY, destination VARCHAR(1000) NOT NULL,
+    source VARCHAR(100) NOT NULL, medium VARCHAR(100) NOT NULL, campaign VARCHAR(100) NOT NULL,
+    term VARCHAR(100) NOT NULL, content VARCHAR(100) NOT NULL, created_at VARCHAR(24) NOT NULL)`);
+  await query(`CREATE TABLE IF NOT EXISTS events (
+    id ${autoId}, day CHAR(10) NOT NULL, created_at VARCHAR(24) NOT NULL, type VARCHAR(16) NOT NULL,
+    path VARCHAR(200) NOT NULL, lang VARCHAR(5) NOT NULL, referrer VARCHAR(100) NOT NULL,
+    source VARCHAR(100) NOT NULL, medium VARCHAR(100) NOT NULL, campaign VARCHAR(100) NOT NULL,
+    device VARCHAR(16) NOT NULL, browser VARCHAR(16) NOT NULL, visitor CHAR(16) NOT NULL, slug VARCHAR(64) NOT NULL)`);
+  // MySQL has no "IF NOT EXISTS" for indexes; an existing one is fine.
+  await query("CREATE INDEX events_day ON events (day)").catch(() => {});
+  return query;
+}
+
+let connection: Promise<Query> | undefined;
+
+export const db: Query = async (sql, params) => {
+  connection ??= connect().catch((error) => {
+    connection = undefined;
+    throw error;
+  });
+  return (await connection)(sql, params);
+};
