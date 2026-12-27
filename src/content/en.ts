@@ -1,0 +1,118 @@
+export const en = {
+  meta: {
+    title: "YouTube con VE: turn your channel into clients for your business",
+    description: "YouTube strategy for professionals, entrepreneurs and businesses. Strategic visibility to build authority and win clients.",
+    ogImageAlt: "Get your business seen on YouTube",
+  },
+  header: {
+    nav: { method: "Method", videos: "Videos", services: "Services", about: "About me" },
+    navLabel: "Sections",
+    subscribe: "Subscribe",
+    switchLanguage: "Ver en español",
+  },
+  hero: {
+    titleStart: "Get your business seen on",
+    text: "You don't lack content, you lack strategic visibility. Learn to attract the right audience and turn it into clients.",
+    services: "See services",
+    startHere: "Start here:",
+  },
+  subscribe: "Subscribe to the channel",
+  formula: {
+    label: "VE equals authority plus clients",
+    authority: "Authority",
+    clients: "Clients",
+    text: "VE stands for Visibilidad Estratégica (strategic visibility): being found by the people who can buy from you.",
+  },
+  method: {
+    title: "From posting for the sake of it to having a system",
+    steps: [
+      { title: "Find your niche", text: "We define who you want to attract and what they are searching for, so you pick topics with demand that relate directly to what you sell." },
+      { title: "Create content people choose", text: "Titles, thumbnails and scripts designed so the right person clicks and stays." },
+      { title: "Turn views into clients", text: "Every video leads to a clear next step: a conversation, a booking or a purchase." },
+    ],
+  },
+  videos: {
+    title: "Strategies for profitable niches",
+    text: "Pick the one closest to your situation and watch the short video (in Spanish).",
+    all: "See all videos",
+    play: "Play",
+    openOnYouTube: "Open on YouTube",
+    strategyAlt: "strategy for profitable niches",
+    items: [
+      { title: "How to find profitable YouTube niches in 3 steps (without guessing)", duration: "30 min · in Spanish" },
+      { title: "Analyzing YouTube channels: fix these details", duration: "15 min · in Spanish" },
+    ],
+    strategies: [
+      "Polish the diamond",
+      "Heal the wound",
+      "Win over a tribe",
+      "Focus the magnifier",
+      "Mix the worlds",
+      "Fill the gap",
+      "Play your best card",
+      "Feed your flame",
+      "Sell the destination",
+      "Ride the wave",
+    ],
+  },
+  services: {
+    title: "How I can help you",
+    items: [
+      { name: "Channel audit", forWhom: "You already post and see no results.", includes: ["Niche and positioning review", "Analysis of titles, thumbnails and retention", "List of changes in order of priority"] },
+      { name: "1-on-1 consulting and mentoring", forWhom: "You want to do it yourself, with guidance.", includes: ["Sessions about your channel and your business", "Content plan and progress reviews", "Support with your decisions"] },
+      { name: "Full channel management", forWhom: "You want us to run it for you.", includes: ["Strategy and publishing calendar", "Scripts, thumbnails and optimization", "Metrics tracking"] },
+      { name: "Courses and training", forWhom: "You or your team want to learn.", includes: ["YouTube strategy for businesses", "Content creation and positioning", "Winning clients from your channel"] },
+    ],
+  },
+  contact: {
+    booking: "Book a call",
+    whatsapp: "Message on WhatsApp",
+    email: "Send an email",
+    comments: "Ask in the comments",
+  },
+  form: {
+    title: "Tell me about your channel",
+    name: "Name",
+    email: "Email",
+    message: "Message (optional)",
+    consent: "I agree that my details are stored so you can contact me about your services.",
+    send: "Send",
+    sending: "Sending…",
+    sent: "Thank you! I will get back to you soon.",
+    failed: "It could not be sent. Please try again later.",
+  },
+  about: {
+    title: "I'm Reinkode",
+    logoAlt: "YouTube con VE logo",
+    intro: "I help professionals, entrepreneurs and businesses use YouTube as a growth tool.",
+    text: "On the channel I talk about strategy, positioning, content creation, monetization and client acquisition. When you attract the right audience with the right message, YouTube stops being a social network and becomes an asset for your business.",
+  },
+  faq: {
+    title: "Frequently asked questions",
+    items: [
+      { q: "Do I need many subscribers to get clients?", a: "No. The goal here is not going viral but being found by the people who can buy from you. Who watches matters more than how many." },
+      { q: "Does it work for my type of business?", a: "It is designed for professionals, entrepreneurs and businesses that can explain, teach or show what they do on video." },
+      { q: "How long does it take to see results?", a: "It depends on your niche, your starting point and your consistency. I don't promise deadlines or figures: we work with what your channel data shows." },
+      { q: "What about other social networks?", a: "YouTube comes first because your videos stay searchable for a long time. From there the content can be adapted to other networks." },
+    ],
+  },
+  closing: {
+    title: "Stop posting for the sake of it",
+    text: "Subscribe and start using YouTube as an advantage to grow your business.",
+  },
+  footer: "Independent site, not affiliated with YouTube.",
+  errors: {
+    home: "Go to home",
+    notFoundTitle: "This page does not exist",
+    notFoundText: "Check the address or go back to the home page.",
+    seeVideos: "See videos",
+    serverTitle: "Something went wrong",
+    serverText: "An unexpected error occurred. Please try again.",
+    retry: "Try again",
+    redirecting: "Taking you home in {seconds} s.",
+    stay: "Stay here",
+    cancelled: "Redirect cancelled.",
+  },
+};
+
+export type Dictionary = typeof en;

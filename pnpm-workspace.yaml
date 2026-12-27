@@ -1,4 +1,4 @@
-# Permite el script de instalación de sharp (usado por Next.js)
+# Allows the install script of sharp (used by Next.js)
 allowBuilds:
   sharp: true
 onlyBuiltDependencies:

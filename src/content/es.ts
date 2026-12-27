@@ -1,0 +1,118 @@
+import type { Dictionary } from "./en";
+
+export const es: Dictionary = {
+  meta: {
+    title: "YouTube con VE: convierte tu canal en clientes para tu negocio",
+    description: "Estrategia de YouTube para profesionales, emprendedores y negocios. Visibilidad estratégica para ganar autoridad y conseguir clientes.",
+    ogImageAlt: "Que tu negocio se vea en YouTube",
+  },
+  header: {
+    nav: { method: "Método", videos: "Videos", services: "Servicios", about: "Sobre mí" },
+    navLabel: "Secciones",
+    subscribe: "Suscribirme",
+    switchLanguage: "View in English",
+  },
+  hero: {
+    titleStart: "Que tu negocio se vea en",
+    text: "No te falta contenido, te falta visibilidad estratégica. Aprende a atraer a la audiencia correcta y a convertirla en clientes.",
+    services: "Ver servicios",
+    startHere: "Empieza por aquí:",
+  },
+  subscribe: "Suscribirme al canal",
+  formula: {
+    label: "VE es igual a autoridad más clientes",
+    authority: "Autoridad",
+    clients: "Clientes",
+    text: "VE es Visibilidad Estratégica: que te encuentre quien puede comprarte.",
+  },
+  method: {
+    title: "De publicar por publicar a tener un sistema",
+    steps: [
+      { title: "Encontrar tu nicho", text: "Definimos a quién quieres atraer y qué está buscando, para elegir temas con demanda y relación directa con lo que vendes." },
+      { title: "Crear contenido que se elige", text: "Títulos, miniaturas y guiones pensados para que la persona correcta haga clic y se quede." },
+      { title: "Convertir vistas en clientes", text: "Cada video lleva a un siguiente paso claro: una conversación, una reserva o una compra." },
+    ],
+  },
+  videos: {
+    title: "Estrategias para nichos rentables",
+    text: "Elige la que más se parezca a tu situación y mira el video corto.",
+    all: "Ver todos los videos",
+    play: "Reproducir",
+    openOnYouTube: "Abrir en YouTube",
+    strategyAlt: "estrategia para nichos rentables",
+    items: [
+      { title: "Cómo encontrar nichos rentables en YouTube en 3 pasos (sin adivinar)", duration: "30 min" },
+      { title: "Analizando canales de YouTube: arregla estos detalles", duration: "15 min" },
+    ],
+    strategies: [
+      "Pulir el diamante",
+      "Curar la herida",
+      "Conquistar una tribu",
+      "Enfocar la lupa",
+      "Mezclar los mundos",
+      "Llenar el vacío",
+      "Jugar tu mejor carta",
+      "Alimentar tu llama",
+      "Vender el destino",
+      "Surfear la ola",
+    ],
+  },
+  services: {
+    title: "Cómo puedo ayudarte",
+    items: [
+      { name: "Auditoría de canal", forWhom: "Ya publicas y no ves resultados.", includes: ["Revisión de nicho y posicionamiento", "Análisis de títulos, miniaturas y retención", "Lista de cambios por orden de prioridad"] },
+      { name: "Consultoría y mentoría 1 a 1", forWhom: "Quieres hacerlo tú, con guía.", includes: ["Sesiones sobre tu canal y tu negocio", "Plan de contenidos y revisión de avances", "Acompañamiento en tus decisiones"] },
+      { name: "Gestión completa del canal", forWhom: "Quieres que lo llevemos por ti.", includes: ["Estrategia y calendario de publicación", "Guiones, miniaturas y optimización", "Seguimiento de métricas"] },
+      { name: "Cursos y formación", forWhom: "Tú o tu equipo quieren aprender.", includes: ["Estrategia de YouTube para negocios", "Creación y posicionamiento de contenido", "Captación de clientes desde el canal"] },
+    ],
+  },
+  contact: {
+    booking: "Agendar una llamada",
+    whatsapp: "Escribir por WhatsApp",
+    email: "Enviar un correo",
+    comments: "Preguntar en los comentarios",
+  },
+  form: {
+    title: "Cuéntame sobre tu canal",
+    name: "Nombre",
+    email: "Correo",
+    message: "Mensaje (opcional)",
+    consent: "Acepto que se guarden mis datos para que me contactes sobre tus servicios.",
+    send: "Enviar",
+    sending: "Enviando…",
+    sent: "¡Gracias! Te responderé pronto.",
+    failed: "No se pudo enviar. Inténtalo más tarde.",
+  },
+  about: {
+    title: "Soy Reinkode",
+    logoAlt: "Logotipo de YouTube con VE",
+    intro: "Ayudo a profesionales, emprendedores y negocios a usar YouTube como herramienta de crecimiento.",
+    text: "En el canal hablo de estrategia, posicionamiento, creación de contenido, monetización y captación de clientes. Cuando atraes a la audiencia correcta con el mensaje correcto, YouTube deja de ser una red social y se convierte en un activo para tu negocio.",
+  },
+  faq: {
+    title: "Preguntas frecuentes",
+    items: [
+      { q: "¿Necesito muchos suscriptores para conseguir clientes?", a: "No. La meta aquí no es la viralidad, sino que te encuentren las personas que pueden comprarte. Importa más quién mira que cuántos miran." },
+      { q: "¿Sirve para mi tipo de negocio?", a: "Está pensado para profesionales, emprendedores y negocios que pueden explicar, enseñar o demostrar lo que hacen en video." },
+      { q: "¿En cuánto tiempo se ven resultados?", a: "Depende de tu nicho, tu punto de partida y tu constancia. No prometo plazos ni cifras: trabajamos con lo que muestran los datos de tu canal." },
+      { q: "¿Y las otras redes sociales?", a: "YouTube va primero porque tus videos se pueden buscar durante mucho tiempo. Desde ahí se puede adaptar el contenido a otras redes." },
+    ],
+  },
+  closing: {
+    title: "Deja de publicar por publicar",
+    text: "Suscríbete y empieza a usar YouTube como una ventaja para hacer crecer tu negocio.",
+  },
+  footer: "Sitio independiente, no afiliado a YouTube.",
+  errors: {
+    home: "Ir al inicio",
+    notFoundTitle: "Esta página no existe",
+    notFoundText: "Revisa la dirección o vuelve al inicio.",
+    seeVideos: "Ver videos",
+    serverTitle: "Algo salió mal",
+    serverText: "Ha ocurrido un error inesperado. Vuelve a intentarlo.",
+    retry: "Reintentar",
+    redirecting: "Te llevamos al inicio en {seconds} s.",
+    stay: "Quedarme aquí",
+    cancelled: "Redirección cancelada.",
+  },
+};

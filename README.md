@@ -1,24 +1,38 @@
 # www.ytve.site
 
-Sitio de YouTube con VE. Next.js 16, TypeScript y Tailwind CSS 4, en modo servidor.
+Website for YouTube con VE, in English and Spanish. Next.js 16, TypeScript and Tailwind CSS 4, in server mode.
 
-## Ver en tu computadora
-En Windows, haz doble clic en `iniciar.bat`. O desde la terminal:
+## Run it locally
+On Windows, double-click `start.bat`. Or from a terminal:
 ```bash
 pnpm install
 pnpm dev         # http://localhost:3000
 ```
 
-## Cambiar contenido
-Todo está en `src/content/site.ts`: WhatsApp, correo, agenda, videos, estrategias, servicios y preguntas.
-Los videos no se actualizan solos: añade el ID del video nuevo en esa lista y vuelve a compilar.
+## Change content
+- Contact details, links and video IDs: `src/content/site.ts`.
+- Texts: `src/content/en.ts` (English) and `src/content/es.ts` (Spanish). Keep both in step.
+- Videos do not update by themselves: add the new ID and its title in both languages, then rebuild.
 
-## Publicar en Hostinger
-Se publica como aplicación Node.js conectada a GitHub: cada `git push` a `master` se compila allí.
+## Languages
+Pages live under `/en/` and `/es/`. `src/proxy.ts` sends other URLs to the language the visitor picked,
+otherwise the browser language, otherwise English.
 
-- Framework: Next.js · Gestor: pnpm · Comando: `pnpm run build` · Carpeta de salida: `.next`
-- El build usa Webpack (`--webpack`): Turbopack falla en Hostinger porque bloquea sus conexiones locales.
-- No añadas `output` en `next.config.mjs`: Hostinger lo reemplaza.
+## Brevo (contact form and CRM)
+The form in the services section saves each lead to a Brevo list, with the message as a CRM note.
+It only appears when these variables exist at build time (see `.env.example`):
 
-Ojo: www.ytve.site redirigía a api.ytve.site (Trial Reels). Si sigue ocurriendo, quita esa
-redirección solo para `www` y el dominio raíz, sin tocar el subdominio `api`.
+- `BREVO_API_KEY`: API key from Brevo. Server only, never commit it.
+- `BREVO_LIST_ID`: numeric ID of the contact list.
+
+Set them in Hostinger (Node.js app, environment variables) and redeploy.
+
+## Publish to Hostinger
+It runs as a Node.js app connected to GitHub: every `git push` to `master` is built there.
+
+- Framework: Next.js · Package manager: pnpm · Command: `pnpm run build` · Output folder: `.next`
+- The build uses Webpack (`--webpack`): Turbopack fails on Hostinger because its local connections are blocked.
+- Do not add `output` to `next.config.mjs`: Hostinger replaces it.
+
+Note: the DNS of `ytve.site` (without www) still redirects to api.ytve.site (Trial Reels). To fix it,
+change only the record of the root domain and leave the `api` subdomain alone.

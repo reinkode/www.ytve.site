@@ -7,5 +7,5 @@ call pnpm dev
 goto :eof
 :error
 echo.
-echo No se pudo instalar. Copia el mensaje de arriba y enviamelo.
+echo Installation failed. Copy the message above and send it to me.
 pause
