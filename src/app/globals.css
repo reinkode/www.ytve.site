@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+@theme {
+  --color-rojo: #cc0f1b;
+  --color-rojo-oscuro: #9e0912;
+  --color-marino: #152238;
+  --color-niebla: #eef1f6;
+  --color-gris: #4d5a70;
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-sans: "Source Sans 3 Variable", system-ui, sans-serif;
+}
+
+html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
+body { @apply bg-white text-marino font-sans text-lg leading-relaxed antialiased; }
+
+@layer base {
+  h1, h2, h3 { font-family: var(--font-display); line-height: 1; text-wrap: balance; }
+  :focus-visible { outline: 3px solid var(--color-rojo); outline-offset: 3px; }
+}
+
+@layer components {
+  .caja { @apply mx-auto w-full max-w-6xl px-5 sm:px-8; }
+  .titulo { @apply text-4xl font-extrabold sm:text-6xl; }
+  .boton { @apply inline-flex items-center justify-center gap-2 rounded-md px-6 py-3 font-display text-xl font-bold transition-colors; }
+  .boton-rojo { @apply bg-rojo text-white hover:bg-rojo-oscuro; }
+  .boton-linea { @apply border-2 border-current hover:bg-marino hover:text-white; }
+  /* La franja roja de las miniaturas del canal */
+  .franja { @apply inline-block bg-rojo px-[0.18em] text-white; transform: rotate(-1.5deg); }
+}
+
+.flecha { stroke-dasharray: 1; stroke-dashoffset: 1; animation: trazar 1.4s 0.3s ease-out forwards; }
+@keyframes trazar { to { stroke-dashoffset: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .flecha { animation: none; stroke-dashoffset: 0; }
+}

@@ -1,0 +1,5 @@
+# Permite el script de instalación de sharp (usado por Next.js)
+allowBuilds:
+  sharp: true
+onlyBuiltDependencies:
+  - sharp
