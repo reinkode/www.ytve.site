@@ -5,6 +5,7 @@ import LeadForm from "@/components/LeadForm";
 import Strategies from "@/components/Strategies";
 import Video from "@/components/Video";
 import { dictionaries } from "@/content/dictionaries";
+import { privacy } from "@/content/privacy";
 import { site, videoIds } from "@/content/site";
 import { isLocale } from "@/i18n/config";
 import { brevoConfig } from "@/lib/brevo";
@@ -151,7 +152,10 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
       <footer className="bg-navy py-10 text-white/80">
         <div className="container-page flex flex-wrap items-center justify-between gap-4 text-base">
           <p>© {new Date().getFullYear()} {site.name}. {t.footer}</p>
-          <a href={site.channel} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">@youtubeconve</a>
+          <div className="flex gap-5">
+            <a href={`/${lang}/privacy/`} className="underline underline-offset-4">{privacy[lang].link}</a>
+            <a href={site.channel} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">@youtubeconve</a>
+          </div>
         </div>
       </footer>
     </>

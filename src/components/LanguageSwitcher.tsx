@@ -12,8 +12,9 @@ export default function LanguageSwitcher({ locale, label }: { locale: Locale; la
       title={label}
       onClick={(event) => {
         document.cookie = `${localeCookie}=${other}; path=/; max-age=31536000; samesite=lax`;
-        // Keep the visitor on the same section.
-        event.currentTarget.href = `/${other}/${window.location.hash}`;
+        // Keep the visitor on the same page and section.
+        const path = window.location.pathname.replace(`/${locale}/`, `/${other}/`);
+        event.currentTarget.href = `${path}${window.location.hash}`;
       }}
       className="rounded-md border-2 border-navy/30 px-2 py-1 font-display text-lg font-bold uppercase hover:border-navy"
     >

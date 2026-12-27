@@ -1,0 +1,51 @@
+import type { Locale } from "@/i18n/config";
+
+type Section = { title: string; paragraphs: string[] };
+type Privacy = {
+  title: string;
+  link: string;
+  back: string;
+  updated: string;
+  controller: (name: string) => string;
+  contactEmail: (email: string) => string;
+  contactChannel: string;
+  sections: Section[];
+};
+
+/** Update this text whenever the site starts collecting or sharing something new. */
+export const privacy: Record<Locale, Privacy> = {
+  en: {
+    title: "Privacy policy",
+    link: "Privacy",
+    back: "Back to home",
+    updated: "Last updated: 28 December 2026",
+    controller: (name) => `${name} is responsible for the personal data collected on this website.`,
+    contactEmail: (email) => `To ask about your data or have it deleted, write to ${email}.`,
+    contactChannel: "To ask about your data or have it deleted, get in touch through the YouTube channel. Do not post personal details in public comments.",
+    sections: [
+      { title: "What we collect", paragraphs: ["If you send the contact form: your name, your email address, your message (optional) and the language of the page.", "Like any website, our server receives technical data such as your IP address. The form uses it for a few minutes to limit abuse."] },
+      { title: "Why we use it", paragraphs: ["To reply to you and contact you about our services. We do this only with the consent you give in the form, and you can withdraw it at any time.", "We do not sell your data."] },
+      { title: "Who processes it", paragraphs: ["Brevo stores the contacts and messages (our email and CRM tool). Hostinger hosts the website.", "Video thumbnails are loaded from YouTube (Google), which receives your IP address when the page loads. The video player is only loaded when you press play, and Google's privacy policy then applies.", "These providers may process data outside your country."] },
+      { title: "Cookies", paragraphs: ["This site sets one cookie, \"lang\", only when you pick a language. It remembers your choice for one year. We do not use analytics or advertising cookies."] },
+      { title: "How long we keep it", paragraphs: ["Until it is no longer needed to deal with your request, or until you ask us to delete it."] },
+      { title: "Your rights", paragraphs: ["You can ask to see, correct or delete your data, object to its use or withdraw your consent. You can also complain to the data protection authority where you live."] },
+    ],
+  },
+  es: {
+    title: "Política de privacidad",
+    link: "Privacidad",
+    back: "Volver al inicio",
+    updated: "Última actualización: 28 de diciembre de 2026",
+    controller: (name) => `${name} es responsable de los datos personales que se recogen en esta web.`,
+    contactEmail: (email) => `Para consultar o borrar tus datos, escribe a ${email}.`,
+    contactChannel: "Para consultar o borrar tus datos, contáctanos a través del canal de YouTube. No publiques datos personales en comentarios públicos.",
+    sections: [
+      { title: "Qué datos recogemos", paragraphs: ["Si envías el formulario de contacto: tu nombre, tu correo, tu mensaje (opcional) y el idioma de la página.", "Como cualquier web, nuestro servidor recibe datos técnicos como tu dirección IP. El formulario la usa durante unos minutos para evitar abusos."] },
+      { title: "Para qué los usamos", paragraphs: ["Para responderte y contactarte sobre nuestros servicios. Lo hacemos solo con el consentimiento que das en el formulario, y puedes retirarlo cuando quieras.", "No vendemos tus datos."] },
+      { title: "Quién los trata", paragraphs: ["Brevo guarda los contactos y mensajes (nuestra herramienta de correo y CRM). Hostinger aloja la web.", "Las miniaturas de los videos se cargan desde YouTube (Google), que recibe tu dirección IP al cargar la página. El reproductor solo se carga cuando pulsas reproducir, y entonces se aplica la política de privacidad de Google.", "Estos proveedores pueden tratar datos fuera de tu país."] },
+      { title: "Cookies", paragraphs: ["Esta web guarda una sola cookie, \"lang\", únicamente cuando eliges un idioma. Recuerda tu elección durante un año. No usamos cookies de analítica ni de publicidad."] },
+      { title: "Cuánto tiempo los guardamos", paragraphs: ["Hasta que dejen de ser necesarios para atender tu solicitud, o hasta que pidas que los borremos."] },
+      { title: "Tus derechos", paragraphs: ["Puedes pedir ver, corregir o borrar tus datos, oponerte a su uso o retirar tu consentimiento. También puedes reclamar ante la autoridad de protección de datos de donde vives."] },
+    ],
+  },
+};

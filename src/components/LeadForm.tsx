@@ -1,6 +1,7 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import type { Dictionary } from "@/content/en";
+import { privacy } from "@/content/privacy";
 import type { Locale } from "@/i18n/config";
 
 type Status = "idle" | "sending" | "sent" | "failed";
@@ -45,7 +46,10 @@ export default function LeadForm({ locale, t }: { locale: Locale; t: Dictionary[
       <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
       <label className="flex gap-3 text-base text-muted">
         <input name="consent" type="checkbox" required className="mt-1 size-4 shrink-0 accent-brand" />
-        {t.consent}
+        <span>
+          {t.consent}{" "}
+          <a href={`/${locale}/privacy/`} target="_blank" className="underline underline-offset-4">{privacy[locale].title}</a>
+        </span>
       </label>
       {status === "failed" && <p role="alert" className="text-brand">{t.failed}</p>}
       <button type="submit" disabled={status === "sending"} className="btn btn-brand cursor-pointer justify-self-start disabled:opacity-60">

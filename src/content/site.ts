@@ -10,6 +10,12 @@ export const site = {
   channel: "https://www.youtube.com/@youtubeconve",
   subscribe: "https://www.youtube.com/@youtubeconve?sub_confirmation=1",
 
+  // Shown on the privacy page. With no email it points to the channel.
+  legal: {
+    controller: "Reinkode", // person or company responsible for the data
+    email: "",
+  },
+
   // Leave empty ("") to hide them. Fill them in and they show up automatically.
   contact: {
     whatsapp: "", // digits only, with country code, e.g. "971500000000"
