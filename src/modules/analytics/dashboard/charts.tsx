@@ -18,8 +18,8 @@ export function InfoTip({ tip }: { tip: Tip }) {
   );
 }
 
-export function Stat({ label, value, tip, icon, suffix = "", previous, previousLabel, withBots, withBotsLabel }: {
-  label: string; value: number | string; tip: Tip; icon: Glyph; suffix?: string; previous?: number; previousLabel?: string; withBots?: number | string; withBotsLabel?: string;
+export function Stat({ label, value, tip, icon, suffix = "", previous, previousLabel, bots, withBots, withBotsLabel }: {
+  label: string; value: number | string; tip: Tip; icon: Glyph; suffix?: string; previous?: number; previousLabel?: string; bots?: number | string; withBots?: number | string; withBotsLabel?: string;
 }) {
   // A change is only meaningful against a previous period that had something.
   const change = typeof value === "number" && previous ? Math.round(((value - previous) / previous) * 100) : null;
@@ -32,7 +32,7 @@ export function Stat({ label, value, tip, icon, suffix = "", previous, previousL
         {withBots !== undefined && <p className="flex items-center gap-1 text-sm text-muted" title={withBotsLabel}>
           <Icon name="robot" className="size-3.5" />
           <span className="sr-only">{withBotsLabel}: </span>
-          {typeof withBots === "number" ? withBots.toLocaleString("en") : withBots}
+          {typeof bots === "number" ? bots.toLocaleString("en") : bots} / {typeof withBots === "number" ? withBots.toLocaleString("en") : withBots}
         </p>}
       </div>
       {change !== null && (

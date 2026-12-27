@@ -1,0 +1,1 @@
+Region outlines: Natural Earth 10m Admin 1 (public domain, naturalearthdata.com), as packaged in react-svg-worldmap-regions 1.0.0 (MIT, github.com/yanivam/react-svg-worldmap-regions).

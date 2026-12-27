@@ -27,6 +27,18 @@ const glyphs = {
   home: "M3 11 12 3l9 8M5 10v10h14V10",
   page: "M6 3h9l4 4v14H6ZM14 3v5h5",
   server: "M4 4h16v6H4ZM4 14h16v6H4ZM8 7h.01M8 17h.01",
+  copy: "M9 9h11v11H9ZM5 15H4V4h11v1",
+  qr: "M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h3v3h-3ZM20 17v3h-3",
+  chart: "M4 20V4M4 20h16M8 20v-6M13 20V9M18 20v-9",
+  edit: "M4 20h4L20 8l-4-4L4 16ZM14 6l4 4",
+  duplicate: "M8 8h12v12H8ZM16 8V4H4v12h4M14 11v6M11 14h6",
+  pause: "M9 5v14M15 5v14",
+  start: "M7 4l13 8-13 8Z",
+  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",
+  plus: "M12 5v14M5 12h14",
+  chevron: "M9 6l6 6-6 6",
+  folder: "M3 6h6l2 3h10v10H3Z",
+  check: "M5 13l4 4 10-10",
   clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 7v5l3 2",
 };
 export type Glyph = keyof typeof glyphs;

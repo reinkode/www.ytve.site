@@ -6,10 +6,11 @@ import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
 import world from "world-atlas/countries-110m.json";
 import type { Locations, Point } from "../server/geo";
+import { CountryMap } from "./country-map";
 
 export type GlobeText = {
   title: string; help: string; countries: string; places: string; visits: string; visitors: string; unknown: string;
-  globe: string; map: string; spin: string; stop: string; zoomIn: string; zoomOut: string; empty: string; more: string; credit: string;
+  back: string; loading: string; noRegions: string; open: string; globe: string; map: string; spin: string; stop: string; zoomIn: string; zoomOut: string; empty: string; more: string; credit: string;
 };
 
 const atlas = world as unknown as Topology<{ countries: GeometryCollection }>;
@@ -29,6 +30,7 @@ export function Globe({ data, t, help }: { data: Locations; t: GlobeText; help: 
   const [spin, setSpin] = useState(true);
   const [hover, setHover] = useState("");
   const [all, setAll] = useState(false);
+  const [country, setCountry] = useState("");
   const drag = useRef<{ x: number; y: number; start: [number, number] } | null>(null);
 
   useEffect(() => {
@@ -52,7 +54,7 @@ export function Globe({ data, t, help }: { data: Locations; t: GlobeText; help: 
   const draw = geoPath(projection);
 
   // Places that would overlap on screen share one bubble with the sum.
-  const bubbles: { x: number; y: number; visits: number; names: string[] }[] = [];
+  const bubbles: { x: number; y: number; visits: number; names: string[]; codes: Set<string>; at: Point }[] = [];
   for (const p of data.places) {
     if (!flat && geoDistance([p.lon, p.lat], [-rotation[0], -rotation[1]]) > Math.PI / 2 - 0.05) continue;
     const xy = projection([p.lon, p.lat]);
@@ -61,7 +63,8 @@ export function Globe({ data, t, help }: { data: Locations; t: GlobeText; help: 
     if (near) {
       near.visits += p.visits;
       near.names.push(p.label);
-    } else bubbles.push({ x: xy[0], y: xy[1], visits: p.visits, names: [p.label] });
+      near.codes.add(p.code);
+    } else bubbles.push({ x: xy[0], y: xy[1], visits: p.visits, names: [p.label], codes: new Set([p.code]), at: p });
   }
   const most = Math.max(1, ...bubbles.map((b) => b.visits));
   const focus = (p: Point) => {
@@ -70,6 +73,14 @@ export function Globe({ data, t, help }: { data: Locations; t: GlobeText; help: 
     setRotation([-p.lon, -p.lat]);
     setZoom((z) => Math.max(z, 1.6));
   };
+  // A bubble of one country opens it; one that mixes countries moves closer until they part.
+  const press = (b: (typeof bubbles)[number]) => {
+    setHover("");
+    if (b.codes.size === 1) return setCountry(b.at.code);
+    focus(b.at);
+    setZoom((z) => Math.min(6, z * 1.6));
+  };
+  const opened = data.countries.find((c) => c.code === country);
   const shown = bubbles.find((b) => b.names[0] === hover);
   const top = Math.max(1, data.countries[0]?.visits ?? 1);
 
@@ -77,6 +88,10 @@ export function Globe({ data, t, help }: { data: Locations; t: GlobeText; help: 
     <section className="relative mt-4 rounded-2xl border border-navy/10 bg-white p-5 shadow-sm">
       <h3 className="text-2xl font-bold">{t.title}{help}</h3>
       {data.countries.length === 0 && <p className="mt-2 text-muted">{t.empty}</p>}
+      {opened ? (
+        <CountryMap code={country} name={opened.label} places={data.places.filter((p) => p.code === country)} t={t} onBack={() => setCountry("")} />
+      ) : (
+      <>
       <div className="mt-2 flex flex-wrap gap-2">
         <button type="button" className={button} aria-pressed={!flat} onClick={() => setFlat(false)}>🌍 {t.globe}</button>
         <button type="button" className={button} aria-pressed={flat} onClick={() => setFlat(true)}>🗺 {t.map}</button>
@@ -118,7 +133,8 @@ export function Globe({ data, t, help }: { data: Locations; t: GlobeText; help: 
               {bubbles.map((b) => {
                 const r = 10 + 14 * Math.sqrt(b.visits / most);
                 return (
-                  <g key={b.names[0]} transform={`translate(${b.x},${b.y})`} onPointerEnter={() => setHover(b.names[0])} onPointerLeave={() => setHover("")}>
+                  <g key={b.names[0]} transform={`translate(${b.x},${b.y})`} role="button" tabIndex={0} aria-label={`${b.visits} ${t.visits}: ${b.names[0]}. ${t.open}`} className="cursor-pointer"
+                    onPointerDown={(event) => event.stopPropagation()} onClick={() => press(b)} onKeyDown={(event) => event.key === "Enter" && press(b)} onPointerEnter={() => setHover(b.names[0])} onPointerLeave={() => setHover("")}>
                     <circle r={r} className="fill-brand stroke-white" strokeWidth={2} />
                     <text textAnchor="middle" dy="0.35em" className="fill-white text-[13px] font-bold">{b.visits}</text>
                   </g>
@@ -131,6 +147,7 @@ export function Globe({ data, t, help }: { data: Locations; t: GlobeText; help: 
               <strong>{shown.visits}</strong> {t.visits}
               {shown.names.slice(0, 6).map((name) => <span key={name} className="block">{name}</span>)}
               {shown.names.length > 6 && <span className="block">+{shown.names.length - 6}</span>}
+              <span className="mt-1 block opacity-80">{t.open}</span>
             </div>
           )}
         </div>
@@ -143,7 +160,7 @@ export function Globe({ data, t, help }: { data: Locations; t: GlobeText; help: 
                 <span className="grow-x absolute inset-y-0 left-0 rounded bg-brand/10" style={{ width: `${(c.visits / top) * 100}%` }} />
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {c.flag && <img src={c.flag} alt="" width={18} height={12} className="relative" />}
-                <span className="relative grow">{c.label}</span>
+                <button type="button" className="relative grow cursor-pointer text-left hover:underline" title={t.open} onClick={() => setCountry(c.code ?? "")}>{c.label}</button>
                 <span className="relative font-semibold tabular-nums">{c.visits}</span>
                 <span className="relative w-20 text-right text-muted tabular-nums">{c.visitors} {t.visitors}</span>
               </li>
@@ -163,6 +180,8 @@ export function Globe({ data, t, help }: { data: Locations; t: GlobeText; help: 
           {!all && data.places.length > 15 && <button type="button" className="mt-1 cursor-pointer text-sm underline" onClick={() => setAll(true)}>{t.more} ({data.places.length - 15})</button>}
         </div>
       </div>
+      </>
+      )}
       <p className="mt-3 text-xs text-muted">
         {data.unknown > 0 && <>{t.unknown}: {data.unknown}. </>}
         {t.credit} <a href="https://db-ip.com" target="_blank" rel="noreferrer" className="underline">IP Geolocation by DB-IP</a>.

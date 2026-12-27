@@ -47,8 +47,8 @@ export async function placeLookup(locale: string, ips: string[]) {
   return (ip: string) => places.get(ip) ?? nowhere;
 }
 
-export type Spot = { label: string; english?: string; flag: string; visits: number; visitors: number };
-export type Point = Spot & { lat: number; lon: number };
+export type Spot = { label: string; code?: string; english?: string; flag: string; visits: number; visitors: number };
+export type Point = Spot & { lat: number; lon: number; code: string; city: string };
 
 /** Visits grouped by country and by place, for the lists and the globe. Each hit is [address, visitor]. */
 export async function locate(locale: string, hits: [string, string][]) {
@@ -63,10 +63,10 @@ export async function locate(locale: string, hits: [string, string][]) {
       unknown++;
       continue;
     }
-    const country = countries.get(p.country) ?? { label: p.country, english: english.of(p.code), flag: p.flag, visits: 0, visitors: 0, seen: new Set<string>() };
+    const country = countries.get(p.country) ?? { label: p.country, code: p.code, english: english.of(p.code), flag: p.flag, visits: 0, visitors: 0, seen: new Set<string>() };
     countries.set(p.country, country);
     const label = [...new Set([p.city, p.region, p.country].filter(Boolean))].join(", ");
-    const point = points.get(label) ?? { label, flag: p.flag, lat: p.lat, lon: p.lon, visits: 0, visitors: 0, seen: new Set<string>() };
+    const point = points.get(label) ?? { label, code: p.code, city: p.city, flag: p.flag, lat: p.lat, lon: p.lon, visits: 0, visitors: 0, seen: new Set<string>() };
     points.set(label, point);
     for (const item of [country, point]) {
       item.visits++;

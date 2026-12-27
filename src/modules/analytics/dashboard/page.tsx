@@ -235,19 +235,19 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
 
       <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-        <Stat icon="eye" withBots={allVisits} withBotsLabel={t.withBots} label={t.views} tip={tip("views", t.views)} value={totals.views} previous={report.previous.views} previousLabel={t.vsPrevious} />
-        <Stat icon="users" withBots={totals.visitors + report.robots.agents} withBotsLabel={t.withBots} label={t.uniqueAgents} tip={tip("visitors", t.uniqueAgents)} value={totals.visitors} previous={report.previous.visitors} previousLabel={t.vsPrevious} />
-        <Stat icon="server" withBots={report.robots.allIps} withBotsLabel={t.withBots} label={t.uniqueIps} tip={tip("uniqueIps", t.uniqueIps)} value={totals.ips} previous={report.previous.ips} previousLabel={t.vsPrevious} />
-        <Stat icon="bell" withBots={totals.subscribe} withBotsLabel={t.withBots} label={t.subscribe} tip={tip("subscribe", t.subscribe)} value={totals.subscribe} previous={report.previous.subscribe} previousLabel={t.vsPrevious} />
-        <Stat icon="play" withBots={totals.video} withBotsLabel={t.withBots} label={t.video} tip={tip("video", t.video)} value={totals.video} previous={report.previous.video} previousLabel={t.vsPrevious} />
-        <Stat icon="mail" withBots={totals.leads} withBotsLabel={t.withBots} label={t.leads} tip={tip("leads", t.leads)} value={totals.leads} previous={report.previous.leads} previousLabel={t.vsPrevious} />
-        <Stat icon="percent" withBots={percent(totals.leads, totals.visitors + report.robots.agents)} withBotsLabel={t.withBots} label={t.conversion} tip={tip("conversion", t.conversion)} value={totals.visitors ? `${((totals.leads / totals.visitors) * 100).toFixed(1)}%` : "–"} />
-        <Stat icon="repeat" withBots={percent(totals.visitors + report.robots.agents, allVisits)} withBotsLabel={t.withBots} label={t.uniqueShare} tip={tip("uniqueShare", t.uniqueShare)} value={percent(totals.visitors, totals.views)} />
+        <Stat icon="eye" bots={report.robots.views} withBots={allVisits} withBotsLabel={t.withBots} label={t.views} tip={tip("views", t.views)} value={totals.views} previous={report.previous.views} previousLabel={t.vsPrevious} />
+        <Stat icon="users" bots={report.robots.agents} withBots={totals.visitors + report.robots.agents} withBotsLabel={t.withBots} label={t.uniqueAgents} tip={tip("visitors", t.uniqueAgents)} value={totals.visitors} previous={report.previous.visitors} previousLabel={t.vsPrevious} />
+        <Stat icon="server" bots={report.robots.ips} withBots={report.robots.allIps} withBotsLabel={t.withBots} label={t.uniqueIps} tip={tip("uniqueIps", t.uniqueIps)} value={totals.ips} previous={report.previous.ips} previousLabel={t.vsPrevious} />
+        <Stat icon="bell" bots={0} withBots={totals.subscribe} withBotsLabel={t.withBots} label={t.subscribe} tip={tip("subscribe", t.subscribe)} value={totals.subscribe} previous={report.previous.subscribe} previousLabel={t.vsPrevious} />
+        <Stat icon="play" bots={0} withBots={totals.video} withBotsLabel={t.withBots} label={t.video} tip={tip("video", t.video)} value={totals.video} previous={report.previous.video} previousLabel={t.vsPrevious} />
+        <Stat icon="mail" bots={0} withBots={totals.leads} withBotsLabel={t.withBots} label={t.leads} tip={tip("leads", t.leads)} value={totals.leads} previous={report.previous.leads} previousLabel={t.vsPrevious} />
+        <Stat icon="percent" bots={percent(0, report.robots.agents)} withBots={percent(totals.leads, totals.visitors + report.robots.agents)} withBotsLabel={t.withBots} label={t.conversion} tip={tip("conversion", t.conversion)} value={totals.visitors ? `${((totals.leads / totals.visitors) * 100).toFixed(1)}%` : "–"} />
+        <Stat icon="repeat" bots={percent(report.robots.agents, report.robots.views)} withBots={percent(totals.visitors + report.robots.agents, allVisits)} withBotsLabel={t.withBots} label={t.uniqueShare} tip={tip("uniqueShare", t.uniqueShare)} value={percent(totals.visitors, totals.views)} />
         {showBots && (
           <>
-            <Stat icon="globe" withBots={allVisits} withBotsLabel={t.withBots} label={t.allVisits} tip={tip("allVisits", t.allVisits)} value={allVisits} />
-            <Stat icon="person" withBots={percent(totals.views, allVisits)} withBotsLabel={t.withBots} label={t.humanShare} tip={tip("humanShare", t.humanShare)} value={percent(totals.views, allVisits)} />
-            <Stat icon="robot" withBots={percent(report.robots.views, allVisits)} withBotsLabel={t.withBots} label={t.robotShare} tip={tip("robotShare", t.robotShare)} value={percent(report.robots.views, allVisits)} />
+            <Stat icon="globe" bots={report.robots.views} withBots={allVisits} withBotsLabel={t.withBots} label={t.allVisits} tip={tip("allVisits", t.allVisits)} value={allVisits} />
+            <Stat icon="person" label={t.humanShare} tip={tip("humanShare", t.humanShare)} value={percent(totals.views, allVisits)} />
+            <Stat icon="robot" label={t.robotShare} tip={tip("robotShare", t.robotShare)} value={percent(report.robots.views, allVisits)} />
           </>
         )}
       </div>

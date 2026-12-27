@@ -124,6 +124,7 @@ export async function getReport(range: Range, filter: Filter = {}) {
     // A robot agent is one robot from one address on one day, like a visitor.
     agents: new Set(robotRows.map((row) => `${row.day}|${row.name}|${row.ip}`)).size,
     // Addresses used by people or robots, each counted once.
+    ips: uniqueIps(robotRows),
     allIps: uniqueIps([...views, ...robotRows]),
     names: ranking(robotRows.map((row) => String(row.name)), 20),
     latest: robotRows.slice(0, 100).map((row) => ({ at: String(row.created_at), name: String(row.name), path: String(row.path), ip: String(row.ip) })),

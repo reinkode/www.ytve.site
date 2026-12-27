@@ -8,7 +8,7 @@ import { InfoTip, RankingCard, Stat } from "./charts";
 import { headings, infoFor } from "./info";
 import { ClickStream, Conversions } from "./links-activity";
 import { linksText } from "./links-text";
-import { AutoRefresh, Hint, LinkForm, LinkList } from "./links-ui";
+import { AutoRefresh, Hint, LinkManager } from "./links-ui";
 import { TrendChart } from "./visuals";
 
 const card = "relative rounded-2xl border border-navy/10 bg-white p-5 shadow-sm";
@@ -41,12 +41,10 @@ export async function LinksView({ locale, params, showIps }: { locale: Locale; p
       {params.error && t.errors[params.error] && <p role="alert" className="mt-2 text-brand">{t.errors[params.error]}</p>}
 
       <AutoRefresh />
-      <section className={`mt-4 ${card}`}>
-        <h2 className="text-2xl font-bold">{editing ? `${t.edit} /${editing.slug}` : t.create}</h2>
-        <LinkForm key={editing?.slug ?? `new-${template?.slug ?? ""}-${links.length}`} template={template} locale={locale} editing={editing} cancel={href({})}
-          folders={[...new Set(links.map((l) => l.folder).filter(Boolean))].sort()}
-          tags={[...new Set(links.flatMap((l) => l.tags.split(",")).filter(Boolean))].sort()} />
-      </section>
+      <LinkManager locale={locale} base={href({})} editing={editing} template={template} failed={Boolean(params.error)} selected={selected}
+        folders={[...new Set(links.map((l) => l.folder).filter(Boolean))].sort()}
+        tags={[...new Set(links.flatMap((l) => l.tags.split(",")).filter(Boolean))].sort()}
+        links={links.map((link) => ({ ...link, clicks: report.perLink.get(link.slug) ?? 0, expired: expired.has(link.slug), target: targetUrl(link) }))} />
 
       <div className="mt-6 flex flex-wrap items-center gap-2 text-base">
         {[7, 30, 90].map((d) => (
@@ -56,10 +54,6 @@ export async function LinksView({ locale, params, showIps }: { locale: Locale; p
           </a>
         ))}
       </div>
-
-      <LinkList locale={locale} base={href({})} links={links.map((link) => ({
-        ...link, clicks: report.perLink.get(link.slug) ?? 0, expired: expired.has(link.slug), target: targetUrl(link),
-      }))} />
 
       <h2 id="link-stats" className="mt-8 text-3xl font-bold">
         {selected ? t.of.replace("{slug}", selected) : t.allStats}

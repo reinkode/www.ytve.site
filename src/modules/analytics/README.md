@@ -18,7 +18,8 @@ and no outside analytics service.
 
 Needs Next.js 16 (App Router), React 19 and Tailwind CSS 4, running as a Node.js server.
 
-1. Copy this folder to `src/modules/analytics/`.
+1. Copy this folder to `src/modules/analytics/`, and `public/analytics-regions/` (region outlines for
+   the country maps, Natural Earth, public domain) to the same place in the other site.
 2. Install the packages:
    `pnpm add mysql2 qrcode maxmind country-flag-icons @ip-location-db/dbip-city-mmdb d3-geo topojson-client world-atlas`
    and `pnpm add -D @types/qrcode @types/d3-geo @types/topojson-client @types/topojson-specification`.

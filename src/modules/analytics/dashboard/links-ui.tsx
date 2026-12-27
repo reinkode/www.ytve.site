@@ -1,12 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { siteHost, siteUrl } from "../config";
 import type { Locale } from "../config";
 import { targetUrl, utmFields } from "../shared/link-url";
+import type { Health } from "../server/check";
 import type { Shortlink } from "../server/shortlinks";
 import { removeLink, resetLink, saveLink, toggleLink } from "./actions";
+import { Icon, type Glyph } from "./icons";
 import { linksText } from "./links-text";
 import { CopyButton, QrButton } from "./qr";
 import { CountUp } from "./visuals";
@@ -14,6 +17,33 @@ import { CountUp } from "./visuals";
 const field = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2 text-base";
 const chip = "cursor-pointer rounded-full border border-navy/20 bg-white px-3 py-1 text-sm transition hover:border-brand aria-pressed:border-navy aria-pressed:bg-navy aria-pressed:text-white";
 const action = "cursor-pointer underline underline-offset-4 hover:text-brand";
+const tool = "group/act inline-flex cursor-pointer items-center gap-1 rounded-md border border-navy/15 bg-white px-2 py-1 transition hover:border-brand hover:text-brand";
+
+/** Icon that reacts when its button is pointed at, followed by the label. */
+const Label = ({ icon, move = "group-hover/act:scale-125", children }: { icon: Glyph; move?: string; children: ReactNode }) => (
+  <>
+    <span className={`inline-flex transition-transform duration-200 motion-reduce:transition-none ${move}`}><Icon name={icon} /></span>
+    {children}
+  </>
+);
+
+/** What the link is doing now: redirecting, paused by the owner or past its limit. */
+function Status({ state, label }: { state: "active" | "paused" | "expired"; label: string }) {
+  const look = { active: ["bg-[#006300]/10 text-[#006300]", "start"], paused: ["bg-[#b45309]/10 text-[#b45309]", "pause"], expired: ["bg-brand/10 text-brand", "clock"] }[state] as [string, Glyph];
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-sm font-semibold ${look[0]}`}>
+      {state === "active" ? (
+        <span className="relative flex size-2" aria-hidden="true">
+          <span className="absolute inline-flex size-full rounded-full bg-current opacity-60 motion-safe:animate-ping" />
+          <span className="relative inline-flex size-2 rounded-full bg-current" />
+        </span>
+      ) : <Icon name={look[1]} className="size-3.5" />}
+      {label}
+    </span>
+  );
+}
+
+const stateOf = (link: { enabled: number; expired: boolean }) => (!link.enabled ? "paused" : link.expired ? "expired" : "active");
 
 /** Help bubble. Its parent must be positioned (relative). */
 export function Hint({ text }: { text: string }) {
@@ -253,8 +283,41 @@ function Confirm({ action: run, fields, trigger, question, confirm, cancel, titl
 
 export type LinkItem = Shortlink & { clicks: number; expired: boolean; target: string };
 
-export function LinkList({ locale, links, base }: { locale: Locale; links: LinkItem[]; base: string }) {
+const square = "group/act inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-navy/15 bg-white transition hover:border-brand hover:text-brand";
+
+/** Whether the destination answers, asked again every time the list is opened. */
+function Destination({ slug, target, open, locale }: { slug: string; target: string; open: boolean; locale: Locale }) {
   const t = linksText[locale];
+  const [result, setResult] = useState<{ health: Health; status?: number } | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const stop = new AbortController();
+    setResult(null);
+    fetch(`/dashboard/check/?slug=${encodeURIComponent(slug)}`, { signal: stop.signal, cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : Promise.reject()))
+      .then(setResult)
+      .catch(() => !stop.signal.aborted && setResult({ health: "offline" }));
+    return () => stop.abort();
+  }, [open, slug, target]);
+
+  const looks: Record<Health, [string, Glyph]> = {
+    online: ["bg-[#006300]/10 text-[#006300]", "check"], restricted: ["bg-[#b45309]/10 text-[#b45309]", "globe"],
+    missing: ["bg-brand/10 text-brand", "search"], error: ["bg-brand/10 text-brand", "server"], offline: ["bg-brand/10 text-brand", "clock"],
+  };
+  const [look, icon] = result ? looks[result.health] : ["bg-mist text-muted", "refresh" as Glyph];
+  return (
+    <span role="status" title={t.help.health} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-sm font-semibold ${look}`}>
+      <span className={`inline-flex ${result ? "rise" : "motion-safe:animate-spin"}`}><Icon name={icon} className="size-3.5" /></span>
+      {result ? t.health[result.health] : t.health.checking}
+      {result?.status && result.health !== "online" ? ` (${result.status})` : ""}
+    </span>
+  );
+}
+
+export function LinkList({ locale, links, base, open, selected }: { locale: Locale; links: LinkItem[]; base: string; open: boolean; selected?: string }) {
+  const t = linksText[locale];
+  const router = useRouter();
+  const statsOf = (slug: string) => `${base}&link=${slug}#link-stats`;
   const [search, setSearch] = useState("");
   const [folder, setFolder] = useState("");
   const [tag, setTag] = useState("");
@@ -305,11 +368,21 @@ export function LinkList({ locale, links, base }: { locale: Locale; links: LinkI
         {shown.map((link) => {
           const short = `${siteUrl}/${link.slug}`;
           return (
-            <li key={link.slug} className="rise flex flex-wrap items-start gap-4 rounded-2xl border border-navy/10 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+            <li key={link.slug} aria-current={link.slug === selected ? "true" : undefined}
+              onClick={(event) => !(event.target as Element).closest("a,button,input,select,label,form,dialog") && router.push(statsOf(link.slug))}
+              className="rise flex cursor-pointer flex-wrap items-start gap-4 rounded-2xl border border-navy/10 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-brand/50 hover:shadow-md aria-[current=true]:border-brand aria-[current=true]:ring-2 aria-[current=true]:ring-brand/30">
               <div className="min-w-0 flex-1">
-                <p>
-                  <span className="text-xl font-semibold">/{link.slug}</span> {link.title && <span className="text-muted">· {link.title}</span>}
-                  {link.expired && <span className="ml-2 rounded bg-mist px-2 text-sm">{link.enabled ? t.expired : t.paused}</span>}
+                <p className="flex flex-wrap items-center gap-2">
+                  <Link href={statsOf(link.slug)} prefetch={false} title={t.help.stats} className="text-xl font-semibold underline-offset-4 hover:text-brand hover:underline">/{link.slug}</Link>
+                  <span title={t.help.copy} className="text-sm">
+                    <CopyButton value={short} label={<><Icon name="copy" /><span className="sr-only">{t.copy}</span></>} done={<><Icon name="check" className="size-4 text-[#006300]" /><span className="sr-only">{t.copied}</span></>} />
+                  </span>
+                  <a href={stateOf(link) === "active" ? short : link.target} target="_blank" rel="noopener noreferrer" title={t.help.test} aria-label={t.help.test} className={square}>
+                    <Label icon="direct" move="group-hover/act:-translate-y-0.5 group-hover/act:translate-x-0.5">{null}</Label>
+                  </a>
+                  {link.title && <span className="text-muted">· {link.title}</span>}
+                  <Status state={stateOf(link)} label={t[stateOf(link)]} />
+                  <Destination slug={link.slug} target={link.target} open={open} locale={locale} />
                 </p>
                 <p className="break-all text-sm text-muted">→ {link.target}</p>
                 <p className="mt-2 flex flex-wrap gap-2">
@@ -317,11 +390,10 @@ export function LinkList({ locale, links, base }: { locale: Locale; links: LinkI
                   {tagsOf(link).map((value) => <button type="button" key={value} title={t.help.tagFilter} className={chip} onClick={() => setTag(value)}># {value}</button>)}
                 </p>
                 <div className="mt-2 flex flex-wrap items-start gap-4 text-sm">
-                  <span title={t.help.copy}><CopyButton value={short} label={t.copy} done={t.copied} /></span>
-                  <span title={t.help.qr}><QrButton value={short} name={link.slug} label={t.qr} download={t.download} /></span>
-                  <a title={t.help.stats} href={`${base}&link=${link.slug}#link-stats`} className={action}>{t.stats}</a>
-                  <a title={t.help.editLink} href={`${base}&edit=${link.slug}`} className={action}>{t.editShort}</a>
-                  <a title={t.help.duplicate} href={`${base}&copy=${link.slug}`} className={action}>{t.duplicate}</a>
+                  <span title={t.help.qr}><QrButton value={short} name={link.slug} label={<Label icon="qr">{t.qr}</Label>} download={t.download} /></span>
+                  <Link title={t.help.stats} href={statsOf(link.slug)} prefetch={false} className={tool}><Label icon="chart">{t.stats}</Label></Link>
+                  <a title={t.help.editLink} href={`${base}&edit=${link.slug}`} className={tool}><Label icon="edit" move="group-hover/act:-rotate-12">{t.editShort}</Label></a>
+                  <a title={t.help.duplicate} href={`${base}&copy=${link.slug}`} className={tool}><Label icon="duplicate">{t.duplicate}</Label></a>
                 </div>
               </div>
               <div className="text-right">
@@ -329,18 +401,18 @@ export function LinkList({ locale, links, base }: { locale: Locale; links: LinkI
                 <p className="text-sm text-muted">{t.clicks}</p>
                 <div className="mt-2 flex flex-col items-end gap-2 text-sm">
                   {link.enabled ? (
-                    <Confirm action={toggleLink} fields={{ slug: link.slug, enabled: "0" }} title={t.help.pause} className={chip} trigger={`⏸ ${t.pause}`}
+                    <Confirm action={toggleLink} fields={{ slug: link.slug, enabled: "0" }} title={t.help.pause} className={tool} trigger={<Label icon="pause">{t.pause}</Label>}
                       question={t.confirmPause.replace("{slug}", link.slug)} confirm={t.pause} cancel={t.cancel} />
                   ) : (
                     <form action={toggleLink}>
                       <input type="hidden" name="slug" value={link.slug} />
                       <input type="hidden" name="enabled" value="1" />
-                      <button type="submit" title={t.help.resume} className={chip}>▶ {t.resume}</button>
+                      <button type="submit" title={t.help.resume} className={tool}><Label icon="start" move="group-hover/act:translate-x-0.5">{t.resume}</Label></button>
                     </form>
                   )}
-                  <Confirm action={resetLink} fields={{ slug: link.slug }} title={t.help.reset} className={action} trigger={t.reset}
+                  <Confirm action={resetLink} fields={{ slug: link.slug }} title={t.help.reset} className={tool} trigger={<Label icon="refresh" move="group-hover/act:rotate-180">{t.reset}</Label>}
                     question={t.confirmReset.replace("{slug}", link.slug)} confirm={t.reset} cancel={t.cancel} />
-                  <Confirm action={removeLink} fields={{ slug: link.slug }} title={t.help.remove} className={`${action} text-brand`} trigger={t.remove}
+                  <Confirm action={removeLink} fields={{ slug: link.slug }} title={t.help.remove} className={`${tool} text-brand`} trigger={<Label icon="trash" move="group-hover/act:-rotate-12">{t.remove}</Label>}
                     question={t.confirm.replace("{slug}", link.slug)} confirm={t.remove} cancel={t.cancel} />
                 </div>
               </div>
@@ -350,5 +422,52 @@ export function LinkList({ locale, links, base }: { locale: Locale; links: LinkI
       </ul>
       {shown.length === 0 && <p className="mt-2 text-muted">{links.length ? t.noMatch : t.empty}</p>}
     </section>
+  );
+}
+
+/** The collapsed list of links and, on request, the form to create or change one. */
+export function LinkManager({ locale, links, base, editing, template, folders, tags, failed, selected }: {
+  locale: Locale; links: LinkItem[]; base: string; editing?: Shortlink; template?: Shortlink; folders: string[]; tags: string[]; failed: boolean; selected?: string;
+}) {
+  const t = linksText[locale];
+  const [listOpen, setListOpen] = useState(false);
+  const asked = Boolean(editing || template || failed);
+  const [formOpen, setFormOpen] = useState(asked);
+  // Saving or deleting changes what was being worked on: the form closes again.
+  const subject = `${editing?.slug ?? ""}|${template?.slug ?? ""}|${links.length}`;
+  const [seen, setSeen] = useState(subject);
+  if (seen !== subject) {
+    setSeen(subject);
+    setFormOpen(asked);
+  }
+  const bar = "flex w-full cursor-pointer flex-wrap items-center gap-3 rounded-2xl border border-navy/10 bg-white p-4 text-left shadow-sm transition hover:border-brand hover:shadow-md";
+
+  return (
+    <>
+      <div className="mt-4">
+        <button type="button" className={bar} aria-expanded={listOpen} aria-controls="link-list" title={t.help.list} onClick={() => setListOpen(!listOpen)}>
+          <span className={`inline-flex transition-transform duration-200 motion-reduce:transition-none ${listOpen ? "rotate-90" : ""}`}><Icon name="chevron" className="size-5" /></span>
+          <span className="inline-flex items-center gap-2 text-2xl font-bold"><Icon name="link" className="size-5 text-brand" />{t.title} ({links.length})</span>
+          <span className="ml-auto flex flex-wrap gap-2">
+            {(["active", "paused", "expired"] as const).map((state) => {
+              const count = links.filter((link) => stateOf(link) === state).length;
+              return count ? <Status key={state} state={state} label={`${count} · ${t[state]}`} /> : null;
+            })}
+          </span>
+        </button>
+        <div id="link-list" hidden={!listOpen}><LinkList locale={locale} links={links} base={base} open={listOpen} selected={selected} /></div>
+      </div>
+
+      <button type="button" className="btn btn-brand group/act mt-4 cursor-pointer" aria-expanded={formOpen} aria-controls="link-form" onClick={() => setFormOpen(!formOpen)}>
+        <span className={`inline-flex transition-transform duration-200 motion-reduce:transition-none ${formOpen ? "rotate-45" : "group-hover/act:rotate-90"}`}><Icon name="plus" className="size-5" /></span>
+        {formOpen ? t.close : t.createLink}
+      </button>
+      {formOpen && (
+        <section id="link-form" className="rise relative mt-3 rounded-2xl border border-navy/10 bg-white p-5 shadow-sm">
+          <h2 className="flex items-center gap-2 text-2xl font-bold"><Icon name={editing ? "edit" : "plus"} className="size-5 text-brand" />{editing ? `${t.edit} /${editing.slug}` : t.create}</h2>
+          <LinkForm key={subject} template={template} locale={locale} editing={editing} cancel={base} folders={folders} tags={tags} />
+        </section>
+      )}
+    </>
   );
 }
