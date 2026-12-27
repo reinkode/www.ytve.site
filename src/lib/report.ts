@@ -7,7 +7,7 @@ const LIMIT = 50_000;
 export const utmKeys = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"];
 
 export type Ranking = { label: string; value: number }[];
-export type Filter = { path?: string; param?: string; value?: string };
+export type Filter = { path?: string; param?: string; value?: string; ip?: string };
 
 function ranking(labels: string[], top = 8): Ranking {
   const counts = new Map<string, number>();
@@ -43,7 +43,7 @@ export function customRange(from?: string, to?: string): Range | undefined {
 }
 
 const matches = (row: Row, filter: Filter) =>
-  (!filter.path || row.path === filter.path) && (!filter.param || paramsOf(row)[filter.param] === filter.value);
+  (!filter.path || row.path === filter.path) && (!filter.ip || row.ip === filter.ip) && (!filter.param || paramsOf(row)[filter.param] === filter.value);
 
 /** Activity of the last 30 minutes. */
 export async function getLive(filter: Filter = {}) {
@@ -67,6 +67,7 @@ export async function getLive(filter: Filter = {}) {
       path: String(row.path),
       source: String(row.source || row.referrer || "(direct)"),
       device: String(row.device),
+      ip: String(row.ip ?? ""),
     })),
   };
 }
@@ -80,7 +81,7 @@ export async function getReport(range: Range, filter: Filter = {}) {
   const rows = stored.map((row) => ({ ...row, path: normalizePath(String(row.path)) }) as Row);
   const allViews = rows.filter((row) => row.type === "view");
 
-  const filtered = Boolean(filter.path || filter.param);
+  const filtered = Boolean(filter.path || filter.param || filter.ip);
   const views = allViews.filter((row) => matches(row, filter));
   // With a filter, actions count when they come from the visitors who arrived that way.
   const visitors = new Set(views.map((row) => String(row.visitor)));
@@ -121,6 +122,7 @@ export async function getReport(range: Range, filter: Filter = {}) {
     addresses,
     utm: utmKeys.map(paramCard),
     otherParams: otherKeys.map(({ label }) => paramCard(label)),
+    ips: ranking(views.map((row) => String(row.ip ?? "")), 50),
     sources: ranking([...visitors].map(sourceOf)),
     referrers: ranking(views.map((row) => String(row.referrer))),
     leadSources: ranking(leads.map((row) => sourceOf(String(row.visitor)))),

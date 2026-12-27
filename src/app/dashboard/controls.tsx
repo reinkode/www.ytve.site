@@ -35,3 +35,8 @@ export function MarkOwner() {
   }, []);
   return null;
 }
+
+/** The server does not know the owner's time zone, the browser does. */
+export function LocalTime({ value }: { value: string }) {
+  return <time dateTime={value} suppressHydrationWarning>{new Date(value).toLocaleString()}</time>;
+}

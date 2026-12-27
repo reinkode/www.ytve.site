@@ -1,4 +1,4 @@
-// Server-only, cookieless statistics. No IP address is ever stored.
+// Server-only, cookieless statistics.
 import { createHash } from "node:crypto";
 import { normalizePath, parseParams } from "@/lib/address";
 import { db, isDatabaseConfigured } from "@/lib/db";
@@ -13,12 +13,12 @@ export const clean = (value: unknown, max = 100) => (typeof value === "string" ?
 
 const BOTS = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|curl|wget|python|headless|monitor|lighthouse/i;
 
-function device(ua: string) {
+export function device(ua: string) {
   if (/ipad|tablet|(android(?!.*mobile))/i.test(ua)) return "tablet";
   return /mobi|iphone|android/i.test(ua) ? "mobile" : "desktop";
 }
 
-function browser(ua: string) {
+export function browser(ua: string) {
   if (/instagram|fban|fbav|tiktok|musical_ly/i.test(ua)) return "In-app";
   if (/edg\//i.test(ua)) return "Edge";
   if (/opr\//i.test(ua)) return "Opera";
@@ -37,13 +37,16 @@ export async function recordEvent(headers: Headers, type: EventType, data: Event
   // Changes every day, so a visitor cannot be followed over time.
   const secret = process.env.DATABASE_URL ?? "local";
   const visitor = createHash("sha256").update(`${day}|${clientIp(headers)}|${ua}|${secret}`).digest("hex").slice(0, 16);
+  // The dashboard is never part of the statistics, not even a mistyped address of it.
+  const path = normalizePath(clean(data.path, 300));
+  if (path === "/dashboard" || path.startsWith("/dashboard/")) return;
   const params = parseParams(clean(data.query, 3000));
   try {
     await db(
-      `INSERT INTO events (day, created_at, type, path, lang, referrer, source, medium, campaign, device, browser, visitor, slug, params)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [day, now, type, normalizePath(clean(data.path, 300)), clean(data.lang, 5), clean(data.referrer), params.utm_source ?? "",
-        params.utm_medium ?? "", params.utm_campaign ?? "", device(ua), browser(ua), visitor, "", JSON.stringify(params)],
+      `INSERT INTO events (day, created_at, type, path, lang, referrer, source, medium, campaign, device, browser, visitor, slug, params, ip)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [day, now, type, path, clean(data.lang, 5), clean(data.referrer), params.utm_source ?? "",
+        params.utm_medium ?? "", params.utm_campaign ?? "", device(ua), browser(ua), visitor, "", JSON.stringify(params), clientIp(headers).slice(0, 45)],
     );
   } catch (error) {
     console.error("Statistics error:", error instanceof Error ? error.message : error);

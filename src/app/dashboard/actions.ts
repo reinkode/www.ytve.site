@@ -1,6 +1,7 @@
 "use server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { recordAccess } from "@/lib/access";
 import { normalizePath } from "@/lib/address";
 import { isSignedIn, signIn, signOut } from "@/lib/auth";
 import { clientIp, createLimiter } from "@/lib/rate-limit";
@@ -11,8 +12,16 @@ const tooManyFromIp = createLimiter(5, 15 * 60 * 1000);
 const tooManyOverall = createLimiter(30, 15 * 60 * 1000);
 
 export async function login(form: FormData) {
-  if (tooManyFromIp(clientIp(await headers())) || tooManyOverall("all")) redirect("/dashboard/?error=locked");
-  if (!(await signIn(String(form.get("password") ?? "")))) redirect("/dashboard/?error=password");
+  const request = await headers();
+  if (tooManyFromIp(clientIp(request)) || tooManyOverall("all")) {
+    await recordAccess(request, "locked");
+    redirect("/dashboard/?error=locked");
+  }
+  if (!(await signIn(String(form.get("password") ?? "")))) {
+    await recordAccess(request, "wrong");
+    redirect("/dashboard/?error=password");
+  }
+  await recordAccess(request, "ok");
   redirect("/dashboard/");
 }
 
@@ -27,5 +36,5 @@ export async function removeStatistics(form: FormData) {
   // Deleting everything must be asked for explicitly, never by a missing field.
   if (path) await deleteStatistics(normalizePath(path));
   else if (form.get("all") === "yes") await deleteStatistics();
-  redirect("/dashboard/?tab=stats&deleted=1");
+  redirect("/dashboard/?days=30&deleted=1");
 }

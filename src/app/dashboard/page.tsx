@@ -1,10 +1,12 @@
 import { isPasswordConfigured, isSignedIn } from "@/lib/auth";
+import { headers } from "next/headers";
+import { listAccess, recordAccess } from "@/lib/access";
 import { normalizePath } from "@/lib/address";
 import { isDatabaseConfigured } from "@/lib/db";
 import { customRange, getReport, lastDays, type Filter } from "@/lib/report";
 import { login, logout, removeStatistics } from "./actions";
 import { DailyChart, RankingCard, Stat } from "./charts";
-import { DeleteButton, LanguageButton, MarkOwner } from "./controls";
+import { DeleteButton, LanguageButton, LocalTime, MarkOwner } from "./controls";
 import { LivePanel } from "./live";
 import { getLocale } from "./locale";
 import { text } from "./text";
@@ -16,8 +18,8 @@ const field = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2
 const card = "rounded-lg border border-navy/10 bg-white p-5";
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { days: rawDays, error, deleted, path: rawPath, param, value, from, to, tab } = await searchParams;
-  const stats = tab === "stats";
+  const { days: rawDays, error, deleted, path: rawPath, param, value, from, to, view, ip } = await searchParams;
+  const accessLog = view === "access";
   const locale = await getLocale();
   const t = text[locale];
 
@@ -47,14 +49,20 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     );
   }
 
+  await recordAccess(await headers(), "opened");
+  const log = accessLog ? await listAccess().catch(() => []) : [];
+
   const days = ranges.includes(Number(rawDays)) ? Number(rawDays) : 30;
   const custom = customRange(from, to);
+  // Without a chosen period the dashboard shows what is happening now.
+  const stats = Boolean(custom || rawDays);
   const range = custom ?? lastDays(days);
   const period: Record<string, string> = custom ? custom : { days: String(days) };
   const filter: Filter = {
     path: rawPath ? normalizePath(rawPath) : undefined,
     param: param && value ? param : undefined,
     value: param && value ? value : undefined,
+    ip: ip || undefined,
   };
   const report = await getReport(range, filter).catch((e) => {
     console.error("Dashboard error:", e instanceof Error ? e.message : e);
@@ -64,23 +72,20 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const { totals } = report;
   const number = (n: number) => n.toLocaleString("en");
   const link = (next: Filter, when = period) => {
-    const query = new URLSearchParams({ tab: "stats", ...when });
+    const query = new URLSearchParams(when);
     for (const [key, val] of Object.entries(next)) if (val) query.set(key, val);
     return `/dashboard/?${query}`;
   };
   const filterQuery = new URLSearchParams(Object.entries(filter).filter((entry): entry is [string, string] => Boolean(entry[1])));
   const hidden = (values: Record<string, string>) => Object.entries(values).map(([name, val]) => <input key={name} type="hidden" name={name} value={val} />);
   const today = lastDays(1).to;
-  const tabs = [
-    { label: t.live, href: `/dashboard/?${filterQuery}`, current: !stats },
-    { label: t.statistics, href: link(filter), current: stats },
-  ];
+  const liveHref = filterQuery.size ? `/dashboard/?${filterQuery}` : "/dashboard/";
   const byParam = (key: string) => (label: string) => link({ ...filter, param: key, value: label });
   const rankings = [
     [t.sources, report.sources], [t.referrers, report.referrers], [t.leadSources, report.leadSources],
     [t.devices, report.devices], [t.browsers, report.browsers], [t.languages, report.languages],
   ] as const;
-  const activeFilter = [filter.path, filter.param && `${filter.param}=${filter.value}`].filter(Boolean).join(" · ");
+  const activeFilter = [filter.path, filter.param && `${filter.param}=${filter.value}`, filter.ip && `IP ${filter.ip}`].filter(Boolean).join(" · ");
 
   return (
     <main className="container-page py-8">
@@ -89,25 +94,61 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <h1 className="text-4xl font-extrabold">{t.title}</h1>
         <div className="flex items-center gap-4">
           <LanguageButton locale={locale} />
+          <a href="/dashboard/?view=access" className="underline underline-offset-4">{t.accessLog}</a>
           <form action={logout}><button type="submit" className="cursor-pointer underline underline-offset-4">{t.signOut}</button></form>
         </div>
       </header>
 
       {deleted && <p role="status" className="mt-4 font-bold">{t.deleted}</p>}
 
-      <nav className="mt-6 flex gap-1 border-b border-navy/20 text-lg">
-        {tabs.map((item) => (
-          <a key={item.label} href={item.href} aria-current={item.current ? "page" : undefined}
-            className="-mb-px border-b-4 border-transparent px-4 py-2 font-semibold text-muted aria-[current=page]:border-brand aria-[current=page]:text-navy">
-            {item.label}
+      <div className="mt-6 flex flex-wrap items-end gap-3 text-base">
+        <nav className="flex flex-wrap gap-2">
+          <a href={liveHref} aria-current={!stats && !accessLog ? "page" : undefined}
+            className="rounded-md border border-navy/20 bg-white px-3 py-2 font-semibold aria-[current=page]:bg-brand aria-[current=page]:text-white">
+            {t.live}
           </a>
-        ))}
-      </nav>
+          {ranges.map((r) => (
+            <a key={r} href={link(filter, { days: String(r) })} aria-current={stats && !custom && r === days ? "page" : undefined}
+              className="rounded-md border border-navy/20 bg-white px-3 py-2 aria-[current=page]:bg-navy aria-[current=page]:text-white">
+              {t.range.replace("{days}", String(r))}
+            </a>
+          ))}
+        </nav>
+        <form key={`${range.from}-${range.to}`} action="/dashboard/" method="get" className="flex flex-wrap items-end gap-2">
+          {hidden(Object.fromEntries(filterQuery))}
+          <label>{t.from}<input type="date" name="from" required max={today} defaultValue={range.from} className={field} /></label>
+          <label>{t.to}<input type="date" name="to" required max={today} defaultValue={range.to} className={field} /></label>
+          <button type="submit" className="cursor-pointer rounded-md bg-navy px-4 py-2 text-white">{t.showRange}</button>
+        </form>
+      </div>
 
+      {accessLog ? (
+        <section className={`mt-4 ${card}`}>
+          <h2 className="text-2xl font-bold">{t.accessLog}</h2>
+          <p className="mt-1 text-base text-muted">{t.accessNote}</p>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[28rem] text-left text-base">
+              <thead><tr><th className="py-2">{t.date}</th><th>{t.result}</th><th>{t.device}</th><th>{t.browser}</th></tr></thead>
+              <tbody>
+                {log.map((entry, i) => (
+                  <tr key={i} className="border-t border-navy/10">
+                    <td className="py-2 pr-3 tabular-nums"><LocalTime value={entry.created_at} /></td>
+                    <td className="pr-3">{t.outcomes[entry.outcome]}</td>
+                    <td className="pr-3">{entry.device}</td>
+                    <td>{entry.browser}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {log.length === 0 && <p className="mt-2 text-muted">{t.empty}</p>}
+        </section>
+      ) : (
+        <>
       {/* The address filter applies to both tabs. */}
       <div className="mt-4 text-base">
         <form action="/dashboard/" method="get" className="flex items-end gap-2">
-          {stats && hidden({ tab: "stats", ...period })}
+          {stats && hidden(period)}
           <label>{t.filterAddress}
             <input key={filter.path ?? ""} name="path" list="addresses" defaultValue={filter.path} placeholder="/prueba" className={field} />
           </label>
@@ -125,22 +166,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       {stats ? (
         <>
-      <div className="mt-6 flex flex-wrap items-end gap-3 text-base">
-        <nav className="flex flex-wrap gap-2">
-          {ranges.map((r) => (
-            <a key={r} href={link(filter, { days: String(r) })} aria-current={!custom && r === days ? "page" : undefined}
-              className="rounded-md border border-navy/20 bg-white px-3 py-2 aria-[current=page]:bg-navy aria-[current=page]:text-white">
-              {t.range.replace("{days}", String(r))}
-            </a>
-          ))}
-        </nav>
-        <form key={`${range.from}-${range.to}`} action="/dashboard/" method="get" className="flex flex-wrap items-end gap-2">
-          {hidden({ tab: "stats", ...Object.fromEntries(filterQuery) })}
-          <label>{t.from}<input type="date" name="from" required max={today} defaultValue={range.from} className={field} /></label>
-          <label>{t.to}<input type="date" name="to" required max={today} defaultValue={range.to} className={field} /></label>
-          <button type="submit" className="cursor-pointer rounded-md bg-navy px-4 py-2 text-white">{t.showRange}</button>
-        </form>
-      </div>
 
 
       <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
@@ -202,6 +227,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         {report.otherParams.map((p) => <RankingCard key={p.key} title={p.key} data={p.data} empty={t.empty} href={byParam(p.key)} />)}
       </div>
 
+      <div className="mt-8 grid gap-4 md:grid-cols-2">
+        <RankingCard title={t.ips} data={report.ips} empty={t.empty} href={(label) => link({ ...filter, ip: label })} />
+      </div>
+
       <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {rankings.map(([title, ranking]) => <RankingCard key={title} title={title} data={ranking} empty={t.empty} />)}
       </div>
@@ -222,6 +251,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </>
       ) : (
         <LivePanel key={filterQuery.toString()} query={filterQuery.toString()} t={t} />
+      )}
+        </>
       )}
     </main>
   );

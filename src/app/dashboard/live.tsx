@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import type { Live } from "@/lib/report";
 
-type Labels = Record<"live" | "activeNow" | "lastHalfHour" | "latest" | "time" | "address" | "source" | "device" | "updates" | "updateError" | "empty", string>;
+type Labels = Record<"live" | "activeNow" | "lastHalfHour" | "latest" | "time" | "address" | "ip" | "source" | "device" | "updates" | "updateError" | "empty", string>;
 
 /** Refreshes itself every 10 seconds while the tab is visible. */
 export function LivePanel({ query, t }: { query: string; t: Labels }) {
@@ -57,13 +57,14 @@ export function LivePanel({ query, t }: { query: string; t: Labels }) {
         <div className="overflow-x-auto">
           <p className="text-base text-muted">{t.latest}</p>
           <table className="mt-1 w-full min-w-[24rem] text-left text-base">
-            <thead><tr><th>{t.time}</th><th>{t.address}</th><th>{t.source}</th><th>{t.device}</th></tr></thead>
+            <thead><tr><th>{t.time}</th><th>{t.address}</th><th>{t.source}</th><th>{t.ip}</th><th>{t.device}</th></tr></thead>
             <tbody>
               {data?.latest.map((visit, i) => (
                 <tr key={i} className="border-t border-navy/10">
                   <td className="py-1 pr-3 tabular-nums">{new Date(visit.at).toLocaleTimeString()}</td>
                   <td className="break-all pr-3">{visit.path}</td>
                   <td className="pr-3">{visit.source}</td>
+                  <td className="break-all pr-3 tabular-nums">{visit.ip}</td>
                   <td>{visit.device}</td>
                 </tr>
               ))}
