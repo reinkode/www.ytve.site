@@ -14,7 +14,7 @@ const H = 440;
 const button = "cursor-pointer rounded-md border border-navy/20 bg-white px-3 py-1 text-sm hover:border-brand";
 
 /** Regions of one country with the visits of each. The outlines are served by the website itself. */
-export function CountryMap({ code, name, places, t, onBack }: { code: string; name: string; places: Point[]; t: GlobeText; onBack: () => void }) {
+export function CountryMap({ code, name, places, t, leaving, onBack }: { code: string; name: string; places: Point[]; t: GlobeText; leaving: boolean; onBack: () => void }) {
   const [regions, setRegions] = useState<Region[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [view, setView] = useState({ zoom: 1, x: 0, y: 0 });
@@ -69,7 +69,7 @@ export function CountryMap({ code, name, places, t, onBack }: { code: string; na
   });
 
   return (
-    <div>
+    <div className={leaving ? "map-out" : undefined}>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <button type="button" className={button} onClick={onBack}>← {t.back}</button>
         <button type="button" className={button} aria-label={t.zoomIn} title={t.zoomIn} onClick={() => zoom(1.6)}>＋</button>
@@ -77,11 +77,11 @@ export function CountryMap({ code, name, places, t, onBack }: { code: string; na
         <h4 className="text-xl font-bold">{name}</h4>
       </div>
       <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-[3fr_2fr]">
-        <div className="rise relative min-w-0">
+        <div className="relative min-w-0">
           {failed && <p className="text-muted">{t.noRegions}</p>}
           {!failed && !draw && <p className="text-muted">{t.loading}</p>}
           {draw && (
-            <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={name} className="w-full cursor-grab touch-none select-none overflow-hidden rounded-xl bg-mist active:cursor-grabbing"
+            <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={name} className="map-in w-full cursor-grab touch-none select-none overflow-hidden rounded-xl bg-mist active:cursor-grabbing"
               onPointerDown={(event) => {
                 event.currentTarget.setPointerCapture(event.pointerId);
                 drag.current = { x: event.clientX, y: event.clientY };

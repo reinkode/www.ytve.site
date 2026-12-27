@@ -3,9 +3,11 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { recordAccess } from "../server/access";
 import { normalizePath } from "../server/address";
-import { changeOwnPassword, currentAccount, isAllowed, MIN_PASSWORD, signIn, signOut } from "../server/auth";
-import { createUser, deleteUser, findUser, isUsername, updateUser } from "../server/users";
-import { isRole } from "../shared/roles";
+import { changeOwnPassword, currentAccount, MIN_PASSWORD, signIn, signOut } from "../server/auth";
+import { createUser, deleteUser, findUser, isUsername, setPassword, updateUser } from "../server/users";
+import { allows, allowsGenerally, contextLink, currentContext, manages } from "../server/context";
+import { cleanPaths, createWorkspace, deleteWorkspace, listWorkspaces, membershipsOf, removeMember, removeMemberships, setMember, updateWorkspace } from "../server/workspaces";
+import { isRole, type GlobalRole } from "../shared/roles";
 import { clientIp, createLimiter } from "../server/rate-limit";
 import { deleteStatistics } from "../server/report";
 import { deleteShortlink, resetShortlink, setShortlinkEnabled, findShortlink, isDestination, isReserved, isSlug, randomSlug, redirectTypes, saveShortlink } from "../server/shortlinks";
@@ -38,11 +40,13 @@ export async function logout() {
 }
 
 export async function removeStatistics(form: FormData) {
-  if (!(await isAllowed("edit"))) redirect("/dashboard/");
+  const context = await currentContext();
+  // Statistics belong to the whole website: they are not deleted from inside a workspace.
+  if (!context || context.workspace || !allowsGenerally(context, "edit")) redirect("/dashboard/");
   const path = String(form.get("path") ?? "");
   // Deleting everything must be asked for explicitly, never by a missing field.
   if (path) await deleteStatistics(normalizePath(path));
-  else if (form.get("all") === "yes" && (await isAllowed("purge"))) await deleteStatistics();
+  else if (form.get("all") === "yes" && allowsGenerally(context, "purge")) await deleteStatistics();
   redirect("/dashboard/?days=30&deleted=1");
 }
 
@@ -60,11 +64,20 @@ function cleanParams(raw: string) {
   return out.toString();
 }
 
+/** The link named by the form, only when the signed-in person may change it where they are. */
+async function editable(slug: string) {
+  const context = await currentContext();
+  if (!context || !allows(context, "edit") || !(await contextLink(context, slug))) redirect("/dashboard/?view=links");
+  return slug;
+}
+
 export async function saveLink(form: FormData) {
-  if (!(await isAllowed("edit"))) redirect("/dashboard/");
+  const context = await currentContext();
+  if (!context || !allows(context, "edit")) redirect("/dashboard/");
   const field = (name: string, max = 100) => String(form.get(name) ?? "").trim().slice(0, max);
   const existing = field("existing", 64);
-  const old = existing ? await findShortlink(existing) : undefined;
+  const old = existing ? await contextLink(context, existing) : undefined;
+  if (existing && !old) redirect("/dashboard/?view=links");
   const slug = old?.slug ?? (field("slug", 65).toLowerCase() || randomSlug());
   const addresses = { destination: field("destination", 1001), ios: field("ios", 1001), android: field("android", 1001), fallback: field("fallback", 1001) };
   const back = (error: string) => `/dashboard/?view=links&error=${error}${old ? `&edit=${old.slug}` : ""}`;
@@ -74,7 +87,7 @@ export async function saveLink(form: FormData) {
   const status = Number(field("status"));
   await saveShortlink(
     {
-      ...addresses, slug, title: field("title", 150), folder: field("folder", 80),
+      ...addresses, slug, workspace: old?.workspace ?? context.workspace?.id ?? "", title: field("title", 150), folder: field("folder", 80),
       tags: [...new Set(field("tags", 300).split(",").map((tag) => tag.trim().toLowerCase().slice(0, 30)).filter(Boolean))].slice(0, 10).join(","),
       params: cleanParams(field("params", 4000)),
       source: field("source"), medium: field("medium"), campaign: field("campaign"), term: field("term"), content: field("content"),
@@ -90,50 +103,58 @@ export async function saveLink(form: FormData) {
 }
 
 export async function removeLink(form: FormData) {
-  if (!(await isAllowed("edit"))) redirect("/dashboard/");
-  await deleteShortlink(String(form.get("slug") ?? ""));
+  await deleteShortlink(await editable(String(form.get("slug") ?? "")));
   redirect("/dashboard/?view=links");
 }
 
 export async function toggleLink(form: FormData) {
-  if (!(await isAllowed("edit"))) redirect("/dashboard/");
-  await setShortlinkEnabled(String(form.get("slug") ?? ""), form.get("enabled") === "1");
+  await setShortlinkEnabled(await editable(String(form.get("slug") ?? "")), form.get("enabled") === "1");
   redirect("/dashboard/?view=links");
 }
 
 export async function resetLink(form: FormData) {
-  if (!(await isAllowed("edit"))) redirect("/dashboard/");
-  await resetShortlink(String(form.get("slug") ?? ""));
+  await resetShortlink(await editable(String(form.get("slug") ?? "")));
   redirect("/dashboard/?view=links");
 }
 
+const isGlobalRole = (value: string): value is GlobalRole => value === "none" || isRole(value);
+
+/** Users and workspaces are only handled by the website's administrators. */
+async function administrator() {
+  const context = await currentContext();
+  if (!context || !allowsGenerally(context, "users")) redirect("/dashboard/");
+}
+
 export async function addUser(form: FormData) {
-  if (!(await isAllowed("users"))) redirect("/dashboard/");
+  await administrator();
   const username = String(form.get("username") ?? "").trim().toLowerCase();
   const password = String(form.get("password") ?? "");
   const role = String(form.get("role") ?? "");
-  if (!isUsername(username) || password.length < MIN_PASSWORD || password.length > 200 || !isRole(role)) redirect("/dashboard/?view=config&error=invalid");
+  if (!isUsername(username) || password.length < MIN_PASSWORD || password.length > 200 || !isGlobalRole(role)) redirect("/dashboard/?view=config&error=invalid");
   if (await findUser(username)) redirect("/dashboard/?view=config&error=taken");
   await createUser(username, password, role);
   redirect("/dashboard/?view=config");
 }
 
 export async function changeUser(form: FormData) {
-  if (!(await isAllowed("users"))) redirect("/dashboard/");
+  await administrator();
   const username = String(form.get("username") ?? "");
   const password = String(form.get("password") ?? "");
   const role = String(form.get("role") ?? "");
   // The owner is only changed from its own profile.
   if (username === "admin") redirect("/dashboard/?view=config");
-  if (!isRole(role) || (password && (password.length < MIN_PASSWORD || password.length > 200))) redirect("/dashboard/?view=config&error=invalid");
+  if (!isGlobalRole(role) || (password && (password.length < MIN_PASSWORD || password.length > 200))) redirect("/dashboard/?view=config&error=invalid");
   await updateUser(username, role, Boolean(form.get("enabled")), password || undefined);
   redirect("/dashboard/?view=config");
 }
 
 export async function removeUser(form: FormData) {
-  if (!(await isAllowed("users"))) redirect("/dashboard/");
+  await administrator();
   const username = String(form.get("username") ?? "");
-  if (username !== "admin") await deleteUser(username);
+  if (username !== "admin") {
+    await removeMemberships(username);
+    await deleteUser(username);
+  }
   redirect("/dashboard/?view=config");
 }
 
@@ -148,4 +169,66 @@ export async function changePassword(form: FormData) {
   if (password !== String(form.get("repeat") ?? "")) redirect("/dashboard/?view=profile&error=repeat");
   if (!(await changeOwnPassword(String(form.get("current") ?? "").slice(0, 200), password))) redirect("/dashboard/?view=profile&error=current");
   redirect("/dashboard/?view=profile&saved=1");
+}
+
+export async function saveWorkspace(form: FormData) {
+  await administrator();
+  const id = String(form.get("id") ?? "");
+  const name = String(form.get("name") ?? "").trim().slice(0, 80);
+  if (!name) redirect("/dashboard/?view=config&error=name");
+  const paths = cleanPaths(String(form.get("paths") ?? "").slice(0, 2000));
+  if (!id) await createWorkspace(name, paths);
+  else if ((await listWorkspaces()).some((w) => w.id === id)) await updateWorkspace(id, name, paths);
+  redirect("/dashboard/?view=config");
+}
+
+export async function removeWorkspace(form: FormData) {
+  await administrator();
+  await deleteWorkspace(String(form.get("id") ?? ""));
+  redirect("/dashboard/?view=config");
+}
+
+/** The workspace and user named by the form, for someone who manages that workspace. */
+async function membership(form: FormData) {
+  const account = await currentAccount();
+  const workspace = String(form.get("workspace") ?? "");
+  if (!account || !(await manages(account, workspace)) || !(await listWorkspaces()).some((w) => w.id === workspace)) redirect("/dashboard/");
+  const username = String(form.get("username") ?? "").trim().toLowerCase().slice(0, 40);
+  const role = String(form.get("role") ?? "");
+  const password = String(form.get("password") ?? "");
+  return { workspace, username, role, password };
+}
+
+const badPassword = (password: string) => password.length < MIN_PASSWORD || password.length > 200;
+
+export async function addMember(form: FormData) {
+  const { workspace, username, role, password } = await membership(form);
+  if (!isRole(role) || !isUsername(username)) redirect("/dashboard/?view=config&error=invalid");
+  if (form.get("create")) {
+    if (badPassword(password)) redirect("/dashboard/?view=config&error=invalid");
+    if (await findUser(username)) redirect("/dashboard/?view=config&error=taken");
+    await createUser(username, password, "none");
+  } else if (!(await findUser(username))) redirect("/dashboard/?view=config&error=nouser");
+  await setMember(workspace, username, role);
+  redirect("/dashboard/?view=config");
+}
+
+export async function changeMember(form: FormData) {
+  const { workspace, username, role, password } = await membership(form);
+  const spaces = await membershipsOf(username);
+  if (!isRole(role) || !spaces.some((m) => m.workspace === workspace)) redirect("/dashboard/?view=config");
+  if (password) {
+    // Only for an account with no access anywhere else; otherwise it would open other businesses.
+    const user = await findUser(username);
+    if (badPassword(password) || user?.role !== "none" || spaces.length !== 1) redirect("/dashboard/?view=config&error=invalid");
+    await setPassword(username, password);
+  }
+  await setMember(workspace, username, role);
+  redirect("/dashboard/?view=config");
+}
+
+export async function takeMember(form: FormData) {
+  const { workspace, username } = await membership(form);
+  await removeMember(workspace, username);
+  redirect("/dashboard/?view=config");
 }

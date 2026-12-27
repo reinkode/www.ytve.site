@@ -1,8 +1,8 @@
-// Server-only access control. The owner is the user "admin" (or an empty user) and always an administrator.
+// Server-only access control. The owner is the user "admin" and always an administrator.
 // Its password is DASHBOARD_PASSWORD until it is changed from the profile. Other users are in the database.
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
-import { can, type Permission, type Role } from "../shared/roles";
+import { type GlobalRole } from "../shared/roles";
 import { findUser, hashPassword, matchesPassword, setOwnerPassword, setPassword } from "./users";
 
 const COOKIE = "dashboard_session";
@@ -11,7 +11,7 @@ const MAX_AGE = 400 * 24 * 60 * 60;
 export const MIN_PASSWORD = 12;
 
 /** The owner has an empty name. */
-export type Account = { name: string; role: Role };
+export type Account = { name: string; role: GlobalRole };
 
 export const isPasswordConfigured = () => (process.env.DASHBOARD_PASSWORD?.length ?? 0) >= MIN_PASSWORD;
 
@@ -46,7 +46,7 @@ async function session() {
   if (name && !user?.enabled) return null;
   const stored = user ? user.password : await ownerPassword();
   if (!same(signature, sign(name, expires, stored))) return null;
-  return { name, role: user?.role ?? ("admin" as Role), stored };
+  return { name, role: user?.role ?? ("admin" as GlobalRole), stored };
 }
 
 export async function currentAccount(): Promise<Account | null> {
@@ -55,11 +55,6 @@ export async function currentAccount(): Promise<Account | null> {
 }
 
 export const isSignedIn = async () => Boolean(await currentAccount());
-
-export async function isAllowed(permission: Permission) {
-  const account = await currentAccount();
-  return Boolean(account && can(account.role, permission));
-}
 
 async function start(name: string, stored: string) {
   const expires = String(Date.now() + MAX_AGE * 1000);
@@ -78,7 +73,7 @@ let decoy: Promise<string> | undefined;
 
 export async function signIn(username: string, password: string): Promise<Account | null> {
   if (!isPasswordConfigured()) return null;
-  if (!username || username === "admin") {
+  if (username === "admin") {
     const stored = await ownerPassword();
     if (!(await isOwnerPassword(password, stored))) return null;
     await start("", stored);

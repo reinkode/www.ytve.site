@@ -9,8 +9,7 @@ const en = {
   username: "User", password: "Password", newPassword: "New password (optional)", group: "Group", add: "Create user",
   active: "Active", save: "Save", remove: "Delete", owner: "the owner; its password is changed from Profile", confirm: "Delete the user {name}?",
   rules: "User: 3 to 40 lowercase letters, numbers, - or _. Password: 12 characters or more.",
-  userField: "User (the owner is admin, or leave it empty)",
-  roles: { admin: "Admins", full: "Full access", reader: "Readers" } as Record<Role, string>,
+    roles: { admin: "Admins", full: "Full access", reader: "Readers" } as Record<Role, string>,
   can: {
     admin: "Everything, including users, this screen and deleting all statistics.",
     full: "All statistics, IP addresses and the access log; creates, changes and deletes links and the statistics of an address.",
@@ -29,8 +28,7 @@ export const usersText: Record<Locale, typeof en> = {
     username: "Usuario", password: "Contraseña", newPassword: "Nueva contraseña (opcional)", group: "Grupo", add: "Crear usuario",
     active: "Activo", save: "Guardar", remove: "Borrar", owner: "el propietario; su contraseña se cambia desde Perfil", confirm: "¿Borrar el usuario {name}?",
     rules: "Usuario: de 3 a 40 letras minúsculas, números, - o _. Contraseña: 12 caracteres o más.",
-    userField: "Usuario (el propietario es admin, o déjalo vacío)",
-    roles: { admin: "Admins", full: "Full access", reader: "Readers" },
+        roles: { admin: "Admins", full: "Full access", reader: "Readers" },
     can: {
       admin: "Todo, incluidos los usuarios, esta pantalla y borrar todas las estadísticas.",
       full: "Todas las estadísticas, direcciones IP y registro de accesos; crea, cambia y borra enlaces y las estadísticas de una dirección.",

@@ -2,6 +2,7 @@ import type { Locale } from "../config";
 import { siteHost } from "../config";
 
 const en = {
+    liveNote: "Clicks in the last 30 minutes",
     health: { checking: "Checking…", online: "Online", restricted: "Answers, blocks checks", missing: "Page not found", error: "Server error", offline: "No answer" },
     active: "Active", createLink: "Create link", close: "Close",
     statsNav: "Stats",
@@ -52,6 +53,7 @@ const en = {
 export const linksText: Record<Locale, typeof en> = {
   en,
   es: {
+    liveNote: "Clics en los últimos 30 minutos",
     health: { checking: "Comprobando…", online: "En línea", restricted: "Responde, no deja comprobar", missing: "La página no existe", error: "Error del servidor", offline: "No responde" },
     active: "Activo", createLink: "Crear enlace", close: "Cerrar",
     statsNav: "Estadísticas",

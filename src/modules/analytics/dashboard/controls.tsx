@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { localeCookie, type Locale } from "../config";
 
 export function DeleteButton({ label, question }: { label: string; question: string }) {
@@ -36,6 +36,44 @@ export function MarkOwner() {
     }
   }, []);
   return null;
+}
+
+/** A list that opens under its button and closes on a click outside or with Escape. */
+export function Menu({ trigger, label, current, children }: { trigger: React.ReactNode; label: string; current: boolean; children: React.ReactNode }) {
+  const box = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (event: Event) => {
+      if (event instanceof KeyboardEvent ? event.key === "Escape" : !box.current?.contains(event.target as Node)) box.current?.removeAttribute("open");
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, []);
+  return (
+    <details ref={box} className="group/menu relative">
+      <summary title={label} className={`flex cursor-pointer list-none items-center gap-1.5 rounded-md border-2 border-navy/20 px-3 py-1 hover:border-brand [&::-webkit-details-marker]:hidden ${current ? "font-bold text-brand" : ""}`}>
+        {trigger}
+        <span aria-hidden="true" className="text-xs transition-transform group-open/menu:rotate-180">▼</span>
+      </summary>
+      <div className="absolute right-0 z-30 mt-1 grid min-w-52 rounded-xl border border-navy/10 bg-white p-1 shadow-lg">{children}</div>
+    </details>
+  );
+}
+
+/** Changes which business is being looked at. The server checks that it may be. */
+export function WorkspaceSwitch({ label, current, options }: { label: string; current: string; options: [string, string][] }) {
+  return (
+    <select aria-label={label} title={label} value={current} className="rounded-md border-2 border-navy/30 bg-white px-2 py-1 text-base font-semibold"
+      onChange={(event) => {
+        document.cookie = `workspace=${event.target.value}; path=/dashboard; max-age=31536000; samesite=lax`;
+        window.location.assign("/dashboard/");
+      }}>
+      {options.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+    </select>
+  );
 }
 
 /** Each visit pushes the end of the session forward. */

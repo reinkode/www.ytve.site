@@ -1,6 +1,5 @@
 // Server-only short links: <site>/<slug> redirects elsewhere and counts each click.
 import { randomBytes } from "node:crypto";
-import {  } from "../config";
 import { reservedSlugs } from "../config";
 import { db, type Row } from "./db";
 import { targetUrl, utmFields } from "../shared/link-url";
@@ -8,7 +7,7 @@ import { targetUrl, utmFields } from "../shared/link-url";
 export { targetUrl, utmFields };
 export const redirectTypes = [302, 301, 307] as const;
 
-export type Shortlink = Record<"slug" | "title" | "destination" | "ios" | "android" | "fallback" | "expires" | "created_at" | "folder" | "tags" | "params" | (typeof utmFields)[number], string> & {
+export type Shortlink = Record<"slug" | "title" | "destination" | "ios" | "android" | "fallback" | "expires" | "created_at" | "folder" | "tags" | "params" | "workspace" | (typeof utmFields)[number], string> & {
   max_clicks: number;
   status: number;
   enabled: number;
@@ -40,7 +39,7 @@ export async function findShortlink(slug: string) {
   return row ? parse(row) : undefined;
 }
 
-const columns = ["slug", "title", "destination", "ios", "android", "fallback", ...utmFields, "expires", "max_clicks", "status", "enabled", "created_at", "folder", "tags", "params"] as const;
+const columns = ["slug", "title", "destination", "ios", "android", "fallback", ...utmFields, "expires", "max_clicks", "status", "enabled", "created_at", "folder", "tags", "params", "workspace"] as const;
 
 export async function saveShortlink(link: Shortlink, exists: boolean) {
   if (exists) {

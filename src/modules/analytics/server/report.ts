@@ -1,5 +1,6 @@
 // Server-only aggregation and deletion of statistics.
 import { isHostingRobot, normalizePath, type Params } from "./address";
+import { inPaths } from "../shared/paths";
 import { db, type Row } from "./db";
 
 const LIMIT = 50_000;
@@ -24,6 +25,10 @@ function paramsOf(row: Row): Params {
 }
 
 export type Range = { from: string; to: string };
+/** Pages a workspace may see; undefined is the whole website. */
+export type Pages = string[] | undefined;
+
+const within = (pages: Pages, row: Row) => !pages || inPaths(pages, normalizePath(String(row.path)));
 
 const DAY = 86_400_000;
 const MAX_DAYS = 366;
@@ -50,12 +55,12 @@ const matches = (row: Row, filter: Filter) =>
   (!filter.path || row.path === filter.path) && (!filter.ip || row.ip === filter.ip) && (!filter.param || paramsOf(row)[filter.param] === filter.value);
 
 /** Activity of the last 30 minutes. */
-export async function getLive(filter: Filter = {}) {
+export async function getLive(filter: Filter = {}, pages?: Pages) {
   const now = Date.now();
   const since = new Date(now - 30 * 60_000).toISOString();
   const stored = await db("SELECT * FROM events WHERE day >= ? AND created_at >= ? ORDER BY id DESC LIMIT 5000", [since.slice(0, 10), since]);
   const views = stored
-    .filter((row) => row.type === "view" && !isRobot(row))
+    .filter((row) => row.type === "view" && !isRobot(row) && within(pages, row))
     .map((row) => ({ ...row, path: normalizePath(String(row.path)) }) as Row)
     .filter((row) => matches(row, filter));
   const age = (row: Row) => Math.max(0, Math.floor((now - Date.parse(String(row.created_at))) / 60_000));
@@ -79,10 +84,10 @@ export async function getLive(filter: Filter = {}) {
 export type Live = Awaited<ReturnType<typeof getLive>>;
 
 /** The same totals for the period just before, so the dashboard can show the change. */
-async function previousTotals(range: Range, length: number, filter: Filter) {
+async function previousTotals(range: Range, length: number, filter: Filter, pages: Pages) {
   const start = dayOf(Date.parse(range.from) - length * DAY);
   const stored = await db(`SELECT * FROM events WHERE day >= ? AND day < ? ORDER BY id DESC LIMIT ${LIMIT}`, [start, range.from]);
-  const rows = stored.filter((row) => !isRobot(row)).map((row) => ({ ...row, path: normalizePath(String(row.path)) }) as Row);
+  const rows = stored.filter((row) => !isRobot(row) && within(pages, row)).map((row) => ({ ...row, path: normalizePath(String(row.path)) }) as Row);
   const views = rows.filter((row) => row.type === "view" && matches(row, filter));
   const visitors = new Set(views.map((row) => String(row.visitor)));
   const filtered = Boolean(filter.path || filter.param || filter.ip);
@@ -90,11 +95,11 @@ async function previousTotals(range: Range, length: number, filter: Filter) {
   return { views: views.length, visitors: visitors.size, ips: uniqueIps(views), subscribe: count("subscribe"), video: count("video"), leads: count("lead") };
 }
 
-export async function getReport(range: Range, filter: Filter = {}) {
+export async function getReport(range: Range, filter: Filter = {}, pages?: Pages) {
   const length = Math.round((Date.parse(range.to) - Date.parse(range.from)) / DAY) + 1;
   const dates = Array.from({ length }, (_, i) => dayOf(Date.parse(range.from) + i * DAY));
   const stored = await db(`SELECT * FROM events WHERE day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, [range.from, range.to]);
-  const rows = stored.filter((row) => !isRobot(row)).map((row) => ({ ...row, path: normalizePath(String(row.path)) }) as Row);
+  const rows = stored.filter((row) => !isRobot(row) && within(pages, row)).map((row) => ({ ...row, path: normalizePath(String(row.path)) }) as Row);
   const allViews = rows.filter((row) => row.type === "view");
 
   const filtered = Boolean(filter.path || filter.param || filter.ip);
@@ -118,7 +123,7 @@ export async function getReport(range: Range, filter: Filter = {}) {
   const robotRows = filter.param
     ? []
     : (await db(`SELECT day, created_at, name, path, ip FROM robots WHERE day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, [range.from, range.to]))
-        .filter((row) => (!filter.path || row.path === filter.path) && (!filter.ip || row.ip === filter.ip));
+        .filter((row) => within(pages, row) && (!filter.path || row.path === filter.path) && (!filter.ip || row.ip === filter.ip));
   const robots = {
     views: robotRows.length,
     // A robot agent is one robot from one address on one day, like a visitor.
@@ -141,7 +146,7 @@ export async function getReport(range: Range, filter: Filter = {}) {
   return {
     truncated: stored.length === LIMIT,
     robots,
-    previous: await previousTotals(range, length, filter),
+    previous: await previousTotals(range, length, filter, pages),
     totals: {
       views: views.length,
       visitors: visitors.size,
@@ -182,16 +187,22 @@ export async function deleteStatistics(path?: string) {
 }
 
 /** Clicks on short links in a period: totals per link, and the detail of one (or of all). */
-export async function getLinkReport(range: Range, slugs: string[], slug?: string) {
+export async function getLinkReport(range: Range, slugs: string[], slug?: string, live = false) {
+  const now = Date.now();
+  // The live view is the same report, of the last 30 minutes only.
+  const since = live ? new Date(now - 30 * 60_000).toISOString() : "";
+  const recent = (row: Row) => String(row.created_at) >= since;
   const length = Math.round((Date.parse(range.to) - Date.parse(range.from)) / DAY) + 1;
   const rows = (await db(`SELECT * FROM events WHERE type = 'click' AND day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, [range.from, range.to]))
-    .filter((row) => !isRobot(row));
+    // Only the links being looked at: in a workspace, its own.
+    .filter((row) => !isRobot(row) && recent(row) && slugs.includes(String(row.slug)));
   const chosen = slug ? rows.filter((row) => row.slug === slug) : rows;
   const unique = (list: Row[]) => new Set(list.map((row) => row.visitor)).size;
 
   // Robots that opened a link are logged apart; they are listed but never counted as clicks.
   const wanted = new Set(slug ? [slug] : slugs);
   const bots = (await db(`SELECT created_at, name, path, ip FROM robots WHERE day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, [range.from, range.to]))
+    .filter(recent)
     .map((row) => ({ row, slug: String(row.path).replace(/^\/|\/$/g, "").toLowerCase() }))
     .filter((bot) => wanted.has(bot.slug));
   const utmOf = (row: Row) => {
@@ -208,7 +219,7 @@ export async function getLinkReport(range: Range, slugs: string[], slug?: string
 
   // A conversion is a goal reached on this site by someone who clicked a link earlier that day.
   const goals = (await db(`SELECT * FROM events WHERE type IN ('lead', 'subscribe', 'video') AND day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, [range.from, range.to]))
-    .filter((row) => !isRobot(row));
+    .filter((row) => !isRobot(row) && recent(row));
   const converters = new Set<unknown>();
   const conversions = goals.flatMap((goal) => {
     // Clicks are newest first, so this is the last one before the goal.
@@ -218,7 +229,14 @@ export async function getLinkReport(range: Range, slugs: string[], slug?: string
     return [{ slug: String(click.slug), at: String(goal.created_at), type: String(goal.type), ip: String(goal.ip ?? ""), utm: utmOf(click) }];
   });
 
+  const minutes = Array<number>(30).fill(0);
+  if (live) for (const row of chosen) {
+    const age = Math.max(0, Math.floor((now - Date.parse(String(row.created_at))) / 60_000));
+    if (age < 30) minutes[29 - age]++;
+  }
+
   return {
+    minutes,
     stream,
     conversions,
     converted: converters.size,

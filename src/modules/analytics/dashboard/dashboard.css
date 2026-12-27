@@ -1,7 +1,11 @@
 /* Animations of the dashboard. Movement only: content never stays faded. */
 @media (prefers-reduced-motion: no-preference) {
   .rise { animation: rise 0.45s ease-out both; }
+  .map-in { animation: map-in 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .map-out { animation: map-out 0.35s ease-in both; }
   .grow-x { animation: grow-x 0.7s ease-out both; transform-origin: left; }
 }
 @keyframes rise { from { transform: translateY(8px); } }
+@keyframes map-in { from { opacity: 0; transform: scale(0.45); } }
+@keyframes map-out { to { opacity: 0; transform: scale(0.45); } }
 @keyframes grow-x { from { transform: scaleX(0); } }

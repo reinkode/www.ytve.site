@@ -39,6 +39,8 @@ const glyphs = {
   chevron: "M9 6l6 6-6 6",
   folder: "M3 6h6l2 3h10v10H3Z",
   check: "M5 13l4 4 10-10",
+  gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19 12l2-1-2-4-2 1-2-1-.5-3h-5L9 7 7 8 5 7l-2 4 2 1v2l-2 1 2 4 2-1 2 1 .5 3h5l.5-3 2-1 2 1 2-4-2-1Z",
+  exit: "M10 4H4v16h6M16 8l4 4-4 4M8 12h12",
   clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 7v5l3 2",
 };
 export type Glyph = keyof typeof glyphs;

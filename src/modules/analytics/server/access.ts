@@ -33,5 +33,20 @@ export async function recordAccess(headers: Headers, outcome: Outcome, username 
   }
 }
 
-export const listAccess = async () =>
-  (await db("SELECT created_at, outcome, device, browser, ip, username FROM access ORDER BY id DESC LIMIT 100")) as unknown as Access[];
+export const outcomes: Outcome[] = ["ok", "opened", "wrong", "locked"];
+
+/** The latest 100 entries, optionally of one result or of one user ("admin" is stored without a name). */
+export async function listAccess(outcome?: string, user?: string) {
+  const where: string[] = [];
+  const values: string[] = [];
+  if (outcomes.includes(outcome as Outcome)) {
+    where.push("outcome = ?");
+    values.push(outcome!);
+  }
+  if (user) {
+    where.push("username IN (?, ?)");
+    values.push(user, user === "admin" ? "" : user);
+  }
+  const sql = `SELECT created_at, outcome, device, browser, ip, username FROM access${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY id DESC LIMIT 100`;
+  return (await db(sql, values)) as unknown as Access[];
+}

@@ -6,6 +6,7 @@ import { roles } from "../shared/roles";
 import { addUser, changeUser, removeUser } from "./actions";
 import { DeleteButton } from "./controls";
 import { usersText } from "./users-text";
+import { workspacesText } from "./workspaces-text";
 
 const card = "mt-4 rounded-2xl border border-navy/10 bg-white p-5 shadow-sm";
 const field = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2 text-base";
@@ -13,7 +14,10 @@ const field = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2
 export async function UsersView({ locale, error }: { locale: Locale; error?: string }) {
   const t = usersText[locale];
   const users = await listUsers();
-  const options = roles.map((role) => <option key={role} value={role}>{t.roles[role]}</option>);
+  const options = [
+    <option key="none" value="none">{workspacesText[locale].only}</option>,
+    ...roles.map((role) => <option key={role} value={role}>{t.roles[role]}</option>),
+  ];
 
   return (
     <>
@@ -34,7 +38,7 @@ export async function UsersView({ locale, error }: { locale: Locale; error?: str
         <form action={addUser} className="mt-3 grid items-end gap-3 md:grid-cols-4">
           <label>{t.username}<input name="username" required pattern="[a-z0-9][a-z0-9_\-]{2,39}" autoComplete="off" className={field} /></label>
           <label>{t.password}<input name="password" type="password" required minLength={MIN_PASSWORD} maxLength={200} autoComplete="new-password" className={field} /></label>
-          <label>{t.group}<select name="role" defaultValue="reader" className={field}>{options}</select></label>
+          <label>{t.group}<select name="role" defaultValue="none" className={field}>{options}</select></label>
           <button type="submit" className="btn btn-brand cursor-pointer">{t.add}</button>
         </form>
         <p className="mt-2 text-sm text-muted">{t.rules}</p>

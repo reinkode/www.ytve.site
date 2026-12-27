@@ -281,7 +281,7 @@ function Confirm({ action: run, fields, trigger, question, confirm, cancel, titl
   );
 }
 
-export type LinkItem = Shortlink & { clicks: number; expired: boolean; target: string };
+export type LinkItem = Shortlink & { clicks: number; expired: boolean; space: string; target: string };
 
 const square = "group/act inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-navy/15 bg-white transition hover:border-brand hover:text-brand";
 
@@ -386,6 +386,7 @@ export function LinkList({ locale, links, base, open, selected, canEdit }: { loc
                 </p>
                 <p className="break-all text-sm text-muted">→ {link.target}</p>
                 <p className="mt-2 flex flex-wrap gap-2">
+                  {link.space && <span className="rounded-full bg-navy px-3 py-1 text-sm text-white">{link.space}</span>}
                   {link.folder && <button type="button" title={t.help.folders} className={chip} onClick={() => setFolder(link.folder)}>📁 {link.folder}</button>}
                   {tagsOf(link).map((value) => <button type="button" key={value} title={t.help.tagFilter} className={chip} onClick={() => setTag(value)}># {value}</button>)}
                 </p>

@@ -31,6 +31,14 @@ export function Globe({ data, t, help }: { data: Locations; t: GlobeText; help: 
   const [hover, setHover] = useState("");
   const [all, setAll] = useState(false);
   const [country, setCountry] = useState("");
+  // The camera of a flight on the flat map (the globe turns and zooms instead).
+  const [camera, setCamera] = useState({ k: 1, x: W / 2, y: H / 2 });
+  const [flying, setFlying] = useState(false);
+  const [fade, setFade] = useState(1);
+  const [leaving, setLeaving] = useState(false);
+  const frame = useRef(0);
+  const before = useRef({ zoom: 1, spin: false });
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
   const drag = useRef<{ x: number; y: number; start: [number, number] } | null>(null);
 
   useEffect(() => {
@@ -38,10 +46,10 @@ export function Globe({ data, t, help }: { data: Locations; t: GlobeText; help: 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setSpin(false);
   }, []);
   useEffect(() => {
-    if (!spin || flat || hover) return;
+    if (!spin || flat || hover || flying || country) return;
     const timer = setInterval(() => !drag.current && document.visibilityState === "visible" && setRotation(([x, y]) => [x + 0.2, y]), 50);
     return () => clearInterval(timer);
-  }, [spin, flat, hover]);
+  }, [spin, flat, hover, flying, country]);
 
   const visited = useMemo(() => {
     const names = new Set(data.countries.map((c) => c.english));
@@ -67,18 +75,103 @@ export function Globe({ data, t, help }: { data: Locations; t: GlobeText; help: 
     } else bubbles.push({ x: xy[0], y: xy[1], visits: p.visits, names: [p.label], codes: new Set([p.code]), at: p });
   }
   const most = Math.max(1, ...bubbles.map((b) => b.visits));
+  const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /** Runs a camera movement, from 0 to 1, easing in and out. */
+  const fly = (step: (eased: number, t: number) => void, done?: () => void, duration = 900) => {
+    cancelAnimationFrame(frame.current);
+    setFlying(true);
+    let start = 0;
+    const tick = (now: number) => {
+      start ||= now;
+      const t = Math.min(1, (now - start) / duration);
+      step(t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2, t);
+      if (t < 1) frame.current = requestAnimationFrame(tick);
+      else {
+        setFlying(false);
+        done?.();
+      }
+    };
+    frame.current = requestAnimationFrame(tick);
+  };
+  /** Turns the globe (the short way round) and zooms towards a place. */
+  const glide = (p: Point, to: number, done?: () => void) => {
+    const [x, y] = rotation;
+    const from = zoom;
+    const dx = ((((-p.lon - x) % 360) + 540) % 360) - 180;
+    fly((e) => {
+      setRotation([x + dx * e, y + (-p.lat - y) * e]);
+      setZoom(from + (to - from) * e);
+    }, done);
+  };
   const focus = (p: Point) => {
     setSpin(false);
     setFlat(false);
+    const to = Math.max(zoom, 1.6);
+    if (!still()) return glide(p, to);
     setRotation([-p.lon, -p.lat]);
-    setZoom((z) => Math.max(z, 1.6));
+    setZoom(to);
+  };
+  const anchor = (code: string) => data.places.find((p) => p.code === code);
+  /** The dive into a country: the camera closes in on it until its regions take over. */
+  const enter = (code: string) => {
+    setHover("");
+    const p = anchor(code);
+    if (!p || still() || flying) return setCountry(code);
+    before.current = { zoom, spin };
+    const open = () => {
+      setCountry(code);
+      setFade(1);
+    };
+    if (!flat) {
+      const [x, y] = rotation;
+      const dx = ((((-p.lon - x) % 360) + 540) % 360) - 180;
+      return fly((e, t) => {
+        setRotation([x + dx * e, y + (-p.lat - y) * e]);
+        setZoom(zoom + (7 - zoom) * e);
+        setFade(1 - Math.max(0, t - 0.65) / 0.35);
+      }, open);
+    }
+    const xy = projection([p.lon, p.lat]) ?? [W / 2, H / 2];
+    fly((e, t) => {
+      setCamera({ k: 1 + 5 * e, x: W / 2 + (xy[0] - W / 2) * e, y: H / 2 + (xy[1] - H / 2) * e });
+      setFade(1 - Math.max(0, t - 0.65) / 0.35);
+    }, () => {
+      open();
+      setCamera({ k: 1, x: W / 2, y: H / 2 });
+    });
+  };
+  /** The way back: the country shrinks and the camera pulls away from the same spot. */
+  const leave = () => {
+    const p = anchor(country);
+    if (!p || still()) return setCountry("");
+    setLeaving(true);
+    setTimeout(() => {
+      setLeaving(false);
+      setCountry("");
+      const to = Math.min(before.current.zoom, 3);
+      if (!flat) {
+        setRotation([-p.lon, -p.lat]);
+        setZoom(7);
+        return fly((e, t) => {
+          setZoom(7 + (to - 7) * e);
+          setFade(Math.min(1, t / 0.35));
+        }, () => setSpin(before.current.spin));
+      }
+      const xy = geoNaturalEarth1().scale(118 * zoom).translate([W / 2, H / 2])([p.lon, p.lat]) ?? [W / 2, H / 2];
+      fly((e, t) => {
+        setCamera({ k: 6 - 5 * e, x: xy[0] + (W / 2 - xy[0]) * e, y: xy[1] + (H / 2 - xy[1]) * e });
+        setFade(Math.min(1, t / 0.35));
+      });
+    }, 350);
   };
   // A bubble of one country opens it; one that mixes countries moves closer until they part.
   const press = (b: (typeof bubbles)[number]) => {
     setHover("");
-    if (b.codes.size === 1) return setCountry(b.at.code);
-    focus(b.at);
-    setZoom((z) => Math.min(6, z * 1.6));
+    if (b.codes.size === 1) return enter(b.at.code);
+    // Several countries in one bubble: move closer until they part.
+    setSpin(false);
+    setFlat(false);
+    glide(b.at, Math.min(6, Math.max(zoom, 1.6) * 1.6));
   };
   const opened = data.countries.find((c) => c.code === country);
   const shown = bubbles.find((b) => b.names[0] === hover);
@@ -89,7 +182,7 @@ export function Globe({ data, t, help }: { data: Locations; t: GlobeText; help: 
       <h3 className="text-2xl font-bold">{t.title}{help}</h3>
       {data.countries.length === 0 && <p className="mt-2 text-muted">{t.empty}</p>}
       {opened ? (
-        <CountryMap code={country} name={opened.label} places={data.places.filter((p) => p.code === country)} t={t} onBack={() => setCountry("")} />
+        <CountryMap code={country} name={opened.label} places={data.places.filter((p) => p.code === country)} t={t} leaving={leaving} onBack={leave} />
       ) : (
       <>
       <div className="mt-2 flex flex-wrap gap-2">
@@ -125,6 +218,7 @@ export function Globe({ data, t, help }: { data: Locations; t: GlobeText; help: 
                 setSpin(false);
                 setRotation(([x, y]) => [x + step[0], y + step[1]]);
               }}>
+              <g opacity={fade} transform={`translate(${W / 2},${H / 2}) scale(${camera.k}) translate(${-camera.x},${-camera.y})`}>
               <path d={draw({ type: "Sphere" }) ?? ""} className="fill-mist stroke-navy/20" />
               <path d={draw(geoGraticule10()) ?? ""} className="fill-none stroke-navy/10" />
               {shapes.map((shape, index) => (
@@ -140,6 +234,7 @@ export function Globe({ data, t, help }: { data: Locations; t: GlobeText; help: 
                   </g>
                 );
               })}
+              </g>
             </svg>
           )}
           {shown && (
@@ -160,7 +255,7 @@ export function Globe({ data, t, help }: { data: Locations; t: GlobeText; help: 
                 <span className="grow-x absolute inset-y-0 left-0 rounded bg-brand/10" style={{ width: `${(c.visits / top) * 100}%` }} />
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {c.flag && <img src={c.flag} alt="" width={18} height={12} className="relative" />}
-                <button type="button" className="relative grow cursor-pointer text-left hover:underline" title={t.open} onClick={() => setCountry(c.code ?? "")}>{c.label}</button>
+                <button type="button" className="relative grow cursor-pointer text-left hover:underline" title={t.open} onClick={() => enter(c.code ?? "")}>{c.label}</button>
                 <span className="relative font-semibold tabular-nums">{c.visits}</span>
                 <span className="relative w-20 text-right text-muted tabular-nums">{c.visitors} {t.visitors}</span>
               </li>

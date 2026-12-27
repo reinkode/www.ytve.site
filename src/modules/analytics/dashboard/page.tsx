@@ -1,15 +1,15 @@
-import { currentAccount, isPasswordConfigured } from "../server/auth";
-import { can } from "../shared/roles";
+import { isPasswordConfigured } from "../server/auth";
+import { allows, allowsGenerally, currentContext } from "../server/context";
 import { cookies, headers } from "next/headers";
-import { listAccess, recordAccess } from "../server/access";
+import { listAccess, outcomes, recordAccess } from "../server/access";
 import { normalizePath } from "../server/address";
 import { isDatabaseConfigured } from "../server/db";
 import { customRange, getReport, lastDays, type Filter } from "../server/report";
 import { login, logout, removeStatistics } from "./actions";
 import { InfoTip, RankingCard, Stat, type Tip } from "./charts";
-import { DeleteButton, EyeButton, KeepSignedIn, LanguageButton, LocalTime, MarkOwner, RobotButton } from "./controls";
+import { DeleteButton, EyeButton, KeepSignedIn, LanguageButton, LocalTime, MarkOwner, Menu, RobotButton, WorkspaceSwitch } from "./controls";
 import { LivePanel } from "./live";
-import { ValueIcon } from "./icons";
+import { Icon, ValueIcon, type Glyph } from "./icons";
 import { locate } from "../server/geo";
 import { Globe } from "./globe";
 import { globeText } from "./globe-text";
@@ -23,6 +23,8 @@ import { ProfileView } from "./profile-view";
 import { usersText } from "./users-text";
 import { UsersView } from "./users-view";
 import { TrendChart } from "./visuals";
+import { workspacesText } from "./workspaces-text";
+import { MembersView, WorkspacesView } from "./workspaces-view";
 
 export const dynamic = "force-dynamic";
 
@@ -47,8 +49,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     );
   }
 
-  const account = await currentAccount();
-  if (!account) {
+  const context = await currentContext();
+  if (!context) {
     return (
       <main className="container-page max-w-sm py-20">
         <div className="flex items-center justify-between">
@@ -56,7 +58,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <LanguageButton locale={locale} />
         </div>
         <form action={login} className="mt-8 grid gap-4">
-          <label>{usersText[locale].userField}<input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={40} className={field} /></label>
+          <label>{usersText[locale].username}<input name="username" required autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={40} className={field} /></label>
           <label>{t.password}<input name="password" type="password" required autoComplete="current-password" className={field} /></label>
           {error && <p role="alert" className="text-brand">{t.errors[error]}</p>}
           <button type="submit" className="btn btn-brand cursor-pointer">{t.signIn}</button>
@@ -65,14 +67,23 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     );
   }
 
+  const { account, workspace } = context;
+  const w = workspacesText[locale];
   await recordAccess(await headers(), "opened", account.name);
   // What this group may see and change. The actions check it again.
-  const canEdit = can(account.role, "edit");
-  const canSeeIps = can(account.role, "ips");
-  const accessLog = view === "access" && can(account.role, "accessLog");
-  const config = view === "config" && can(account.role, "users");
-  const profile = view === "profile";
-  const log = accessLog ? await listAccess().catch(() => []) : [];
+  const canEdit = allows(context, "edit");
+  // Statistics and the access log belong to the whole website, not to a workspace.
+  const canDelete = !workspace && allowsGenerally(context, "edit");
+  const canSeeLog = !workspace && allowsGenerally(context, "accessLog");
+  const canManage = workspace ? allows(context, "users") : allowsGenerally(context, "users");
+  const canSeeIps = allows(context, "ips");
+  const accessLog = view === "access" && canSeeLog;
+  const config = view === "config" && canManage;
+  // Someone with no workspace yet only has their profile.
+  const profile = view === "profile" || !context.role;
+  const { result, user } = query;
+  const log = accessLog ? await listAccess(result, user).catch(() => []) : [];
+  const logHref = (next: string) => `/dashboard/?${new URLSearchParams({ view: "access", ...(next && { result: next }), ...(user && { user }) })}`;
 
   const days = ranges.includes(Number(rawDays)) ? Number(rawDays) : 30;
   const custom = customRange(from, to);
@@ -89,7 +100,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const showIps = canSeeIps && (await cookies()).get("show_ip")?.value === "1";
   const showBots = (await cookies()).get("show_bots")?.value === "1";
   const mask = (value: string) => (!value ? "–" : showIps ? value : "••••••");
-  const report = await getReport(range, filter).catch((e) => {
+  const report = await getReport(range, filter, workspace?.paths).catch((e) => {
     console.error("Dashboard error:", e instanceof Error ? e.message : e);
     return null;
   });
@@ -138,46 +149,85 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     </section>
   );
 
+  const nav: [string, string, Glyph, boolean, boolean][] = [
+    ["/dashboard/?days=7", linksText[locale].statsNav, "chart", !linksPage && !accessLog && !config && !profile, Boolean(context.role)],
+    ["/dashboard/?view=links", linksText[locale].title, "link", linksPage && !profile, Boolean(context.role)],
+  ];
+  // Everything about the account and its administration hangs from the profile.
+  const menu: [string, string, Glyph, boolean, boolean][] = [
+    ["/dashboard/?view=profile", usersText[locale].profile, "person", profile, true],
+    ["/dashboard/?view=config", workspace ? w.members : w.manage, "users", config, canManage],
+    ["/dashboard/?view=access", t.accessLog, "clock", accessLog, canSeeLog],
+  ];
+  const entry = "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-mist hover:text-brand aria-[current=page]:font-bold aria-[current=page]:text-brand";
+
   return (
-    <main className="container-page py-8">
+    <main className="container-page py-6">
       <MarkOwner />
       <KeepSignedIn />
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-          <h1 className="text-4xl font-extrabold">{t.title}</h1>
-          <div className="text-sm">
-            {canEdit && <div className="flex flex-wrap gap-4">
-              {filter.path && (
-                <form action={removeStatistics}>
-                  <input type="hidden" name="path" value={filter.path} />
-                  <DeleteButton label={t.removeFiltered.replace("{path}", filter.path)} question={t.confirmRemove.replace("{path}", filter.path)} />
-                </form>
-              )}
-              {can(account.role, "purge") && <form action={removeStatistics}>
-                <input type="hidden" name="all" value="yes" />
-                <DeleteButton label={t.removeAll} question={t.confirmRemoveAll} />
-              </form>}
-            </div>}
-            <p className="mt-1 text-muted">{t.note}</p>
+      <header className="border-b border-navy/10">
+        <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 pb-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <h1 className="text-4xl font-extrabold">{t.title}</h1>
+            {context.choices.length > 0 && (
+              <WorkspaceSwitch label={w.switch} current={workspace?.id ?? ""}
+                options={[...(context.general ? [["", w.general] as [string, string]] : []), ...context.choices.map((c): [string, string] => [c.id, c.name])]} />
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-base">
+            <Menu key={view ?? ""} label={usersText[locale].nav} current={profile || config || accessLog}
+              trigger={<><Icon name="gear" />{usersText[locale].nav}</>}>
+              <p className="border-b border-navy/10 px-3 py-2 text-sm text-muted"><strong className="text-navy">{account.name || "admin"}</strong> · {context.role ? usersText[locale].roles[context.role] : w.only}</p>
+              {menu.filter((item) => item[4]).map(([href, label, icon, current]) => (
+                <a key={href} href={href} aria-current={current ? "page" : undefined} className={entry}><Icon name={icon} />{label}</a>
+              ))}
+              <form action={logout} className="border-t border-navy/10"><button type="submit" className={`cursor-pointer ${entry}`}><Icon name="exit" />{t.signOut}</button></form>
+            </Menu>
+            <LanguageButton locale={locale} />
           </div>
         </div>
-        <div className="flex items-center gap-4">
-          <LanguageButton locale={locale} />
-          <a href="/dashboard/?days=7" aria-current={!linksPage && !accessLog && !config && !profile ? "page" : undefined} className="underline underline-offset-4 aria-[current=page]:font-bold">{linksText[locale].statsNav}</a>
-          <a href="/dashboard/?view=links" aria-current={linksPage ? "page" : undefined} className="underline underline-offset-4 aria-[current=page]:font-bold">{linksText[locale].title}</a>
-          {can(account.role, "accessLog") && <a href="/dashboard/?view=access" aria-current={accessLog ? "page" : undefined} className="underline underline-offset-4 aria-[current=page]:font-bold">{t.accessLog}</a>}
-          {can(account.role, "users") && <a href="/dashboard/?view=config" aria-current={config ? "page" : undefined} className="underline underline-offset-4 aria-[current=page]:font-bold">{usersText[locale].nav}</a>}
-          <RobotButton shown={showBots} label={showBots ? t.hideBots : t.showBots} />
-          {canSeeIps && <EyeButton shown={showIps} label={showIps ? t.hideIps : t.showIps} />}
-          <a href="/dashboard/?view=profile" aria-current={profile ? "page" : undefined} title={usersText[locale].profile} className="underline underline-offset-4 aria-[current=page]:font-bold">{usersText[locale].profile} ({account.name || "admin"})</a>
-          <form action={logout}><button type="submit" className="cursor-pointer underline underline-offset-4">{t.signOut}</button></form>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+          <nav className="flex flex-wrap gap-1 self-end text-base">
+            {nav.filter((item) => item[4]).map(([href, label, icon, current]) => (
+              <a key={href} href={href} aria-current={current ? "page" : undefined}
+                className="-mb-px inline-flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 hover:text-brand aria-[current=page]:border-brand aria-[current=page]:font-bold">
+                <Icon name={icon} />{label}
+              </a>
+            ))}
+          </nav>
+          <div className="flex items-center gap-2 pb-1">
+            <RobotButton shown={showBots} label={showBots ? t.hideBots : t.showBots} />
+            {canSeeIps && <EyeButton shown={showIps} label={showIps ? t.hideIps : t.showIps} />}
+          </div>
         </div>
       </header>
 
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-sm">
+        <p className="text-muted">{t.note}</p>
+        {canDelete && (
+          <div className="flex flex-wrap gap-4">
+            {filter.path && (
+              <form action={removeStatistics}>
+                <input type="hidden" name="path" value={filter.path} />
+                <DeleteButton label={t.removeFiltered.replace("{path}", filter.path)} question={t.confirmRemove.replace("{path}", filter.path)} />
+              </form>
+            )}
+            {allowsGenerally(context, "purge") && (
+              <form action={removeStatistics}>
+                <input type="hidden" name="all" value="yes" />
+                <DeleteButton label={t.removeAll} question={t.confirmRemoveAll} />
+              </form>
+            )}
+          </div>
+        )}
+      </div>
+
+      {!context.role && <p role="status" className="mt-4 font-bold">{w.none}</p>}
+      {workspace && workspace.paths.length === 0 && !linksPage && !config && !profile && <p className="mt-4 text-muted">{w.noPages}</p>}
       {deleted && <p role="status" className="mt-4 font-bold">{t.deleted}</p>}
 
-      {!linksPage && !config && !profile && (
-      <div className="mt-6 flex flex-wrap items-end gap-3 text-base">
+      {!linksPage && !accessLog && !config && !profile && (
+      <div className="mt-4 flex flex-wrap items-end gap-x-8 gap-y-3 rounded-2xl border border-navy/10 bg-white p-3 text-base shadow-sm">
         <nav className="flex flex-wrap gap-2">
           <a href={liveHref} aria-current={!stats && !accessLog && !linksPage ? "page" : undefined}
             className="rounded-md border border-navy/20 bg-white px-3 py-2 font-semibold aria-[current=page]:bg-brand aria-[current=page]:text-white">
@@ -194,21 +244,50 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           {hidden(Object.fromEntries(filterQuery))}
           <label>{t.from}<input type="date" name="from" required max={today} defaultValue={range.from} className={field} /></label>
           <label>{t.to}<input type="date" name="to" required max={today} defaultValue={range.to} className={field} /></label>
-          <button type="submit" className="cursor-pointer rounded-md bg-navy px-4 py-2 text-white">{t.showRange}</button>
+          <button type="submit" className="cursor-pointer rounded-md border-2 border-navy bg-navy px-4 py-2 text-white">{t.showRange}</button>
         </form>
+          <form action="/dashboard/" method="get" className="flex grow flex-wrap items-end gap-2">
+            {stats && hidden(period)}
+            <label className="min-w-40 grow">{t.filterAddress}
+              <input key={filter.path ?? ""} name="path" list="addresses" defaultValue={filter.path} placeholder="/prueba" className={field} />
+            </label>
+            <datalist id="addresses">{report.addresses.map((a) => <option key={a.path} value={a.path} />)}</datalist>
+            <button type="submit" className="cursor-pointer rounded-md border-2 border-navy bg-navy px-4 py-2 text-white">{t.apply}</button>
+          </form>
       </div>
       )}
 
       {profile ? (
         <ProfileView locale={locale} account={account} error={error} saved={Boolean(query.saved)} />
       ) : config ? (
-        <UsersView locale={locale} error={error} />
+        workspace ? <MembersView locale={locale} workspace={workspace} error={error} /> : (
+          <>
+            <WorkspacesView locale={locale} error={error} />
+            <UsersView locale={locale} error={error} />
+          </>
+        )
       ) : linksPage ? (
-        <LinksView locale={locale} params={query} showIps={showIps} canEdit={canEdit} />
+        <LinksView context={context} locale={locale} params={query} showIps={showIps} canEdit={canEdit} />
       ) : accessLog ? (
         <section className={`mt-4 ${card}`}>
           <h2 className="text-2xl font-bold">{t.accessLog}</h2>
           <p className="mt-1 text-base text-muted">{t.accessNote}</p>
+          <div className="mt-3 flex flex-wrap items-end justify-between gap-3 text-base">
+            <nav aria-label={t.result} className="flex flex-wrap gap-2">
+              {["", ...outcomes].map((value) => (
+                <a key={value} href={logHref(value)} aria-current={value === (result ?? "") ? "page" : undefined}
+                  className="rounded-md border border-navy/20 bg-white px-3 py-2 aria-[current=page]:bg-navy aria-[current=page]:text-white">
+                  {value ? t.outcomes[value] : t.allEvents}
+                </a>
+              ))}
+            </nav>
+            <form action="/dashboard/" method="get" className="flex items-end gap-2">
+              <input type="hidden" name="view" value="access" />
+              {result && <input type="hidden" name="result" value={result} />}
+              <label>{usersText[locale].username}<input key={user ?? ""} name="user" defaultValue={user} maxLength={40} autoCapitalize="none" className={field} /></label>
+              <button type="submit" className="cursor-pointer rounded-md border-2 border-navy bg-navy px-4 py-2 text-white">{t.apply}</button>
+            </form>
+          </div>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[28rem] text-left text-base">
               <thead><tr><th className="py-2">{t.date}</th><th>{usersText[locale].username}</th><th>{t.result}</th><th>{t.device}</th><th>{t.browser}</th><th>{t.ip}</th></tr></thead>
@@ -230,17 +309,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </section>
       ) : (
         <>
-      {/* The address filter applies to live and past periods. */}
-      <div className="mt-4 text-base">
-        <form action="/dashboard/" method="get" className="flex items-end gap-2">
-          {stats && hidden(period)}
-          <label>{t.filterAddress}
-            <input key={filter.path ?? ""} name="path" list="addresses" defaultValue={filter.path} placeholder="/prueba" className={field} />
-          </label>
-          <datalist id="addresses">{report.addresses.map((a) => <option key={a.path} value={a.path} />)}</datalist>
-          <button type="submit" className="cursor-pointer rounded-md bg-navy px-4 py-2 text-white">{t.apply}</button>
-        </form>
-      </div>
       {activeFilter && (
         <p className="mt-3 text-base">
           {t.showing} <strong>{activeFilter}</strong>{" "}
@@ -291,7 +359,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <h2 className="text-2xl font-bold">{t.addresses}<InfoTip tip={tip("addresses", t.addresses)} /></h2>
         <div className="mt-3 max-h-96 overflow-auto">
           <table className="w-full min-w-[32rem] text-left text-base tabular-nums">
-            <thead><tr><th className="py-2">{t.address}</th><th className="text-right">{t.views}</th><th className="text-right">{t.visitors}</th><th className="text-right">{t.leads}</th>{canEdit && <th className="text-right">{t.actions}</th>}</tr></thead>
+            <thead><tr><th className="py-2">{t.address}</th><th className="text-right">{t.views}</th><th className="text-right">{t.visitors}</th><th className="text-right">{t.leads}</th>{canDelete && <th className="text-right">{t.actions}</th>}</tr></thead>
             <tbody>
               {report.addresses.map((a) => (
                 <tr key={a.path} className="border-t border-navy/10 transition-colors hover:bg-mist">
@@ -299,7 +367,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   <td className="text-right">{number(a.views)}</td>
                   <td className="text-right">{number(a.visitors)}</td>
                   <td className="text-right">{number(a.leads)}</td>
-                  {canEdit && <td className="text-right">
+                  {canDelete && <td className="text-right">
                     <form action={removeStatistics}>
                       <input type="hidden" name="path" value={a.path} />
                       <DeleteButton label={t.remove} question={t.confirmRemove.replace("{path}", a.path)} />

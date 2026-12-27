@@ -30,6 +30,8 @@ Needs Next.js 16 (App Router), React 19 and Tailwind CSS 4, running as a Node.js
    `matchLocale` and `Locale` (`"en" | "es"`).
 Access: the owner signs in with `DASHBOARD_PASSWORD` and can create users under Settings, each in one
    of three groups (`shared/roles.ts`): admins, full access and readers.
+   Administrators can also create workspaces, each with its own members, short links and assigned pages
+   (`server/context.ts` decides what each person sees).
 
 4. Add these files, which only give the module its addresses:
 
