@@ -25,13 +25,13 @@ const Country = ({ country, flag }: { country: string; flag: string }) => (
 /** Spreadsheet programs run cells that start like a formula, and these values come from visitors. */
 const cell = (value: string) => `"${(/^[=+\-@\t\r]/.test(value) ? `'${value}` : value).replaceAll('"', '""')}"`;
 
-export function ClickStream({ locale, rows, showIps }: { locale: Locale; rows: StreamRow[]; showIps: boolean }) {
+export function ClickStream({ locale, rows, showIps, showBots, actions }: { locale: Locale; rows: StreamRow[]; showIps: boolean; showBots: boolean; actions: React.ReactNode }) {
   const t = linksText[locale];
   const [who, setWho] = useState("all");
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(25);
   const needle = search.trim().toLowerCase();
-  const shown = rows.filter((r) => (who === "all" || (who === "bot") === Boolean(r.robot))
+  const shown = rows.filter((r) => (showBots || !r.robot) && (who === "all" || (who === "bot") === Boolean(r.robot))
     && (!needle || `${r.slug} ${r.country} ${r.referrer} ${r.utm} ${r.browser} ${r.device} ${r.robot} ${r.ip}`.toLowerCase().includes(needle)));
   const columns = [t.link, t.when, t.visitor, t.country, t.referrer, "utm_source", t.browser, t.device, ...(showIps ? ["IP"] : [])];
 
@@ -44,13 +44,16 @@ export function ClickStream({ locale, rows, showIps }: { locale: Locale; rows: S
 
   return (
     <section className={card}>
-      <h3 className="text-2xl font-bold">{t.stream}<Hint text={t.help.stream} /></h3>
+      <div className="flex items-start justify-between gap-3">
+        <h3 className="text-2xl font-bold">{t.stream}<Hint text={t.help.stream} /></h3>
+        {actions}
+      </div>
       <div className="mt-2 flex flex-wrap gap-2">
-        <select className={control} value={who} onChange={(event) => setWho(event.target.value)} aria-label={t.visitor} title={t.help.who}>
+        {showBots && <select className={control} value={who} onChange={(event) => setWho(event.target.value)} aria-label={t.visitor} title={t.help.who}>
           <option value="all">{t.everyone}</option>
           <option value="human">{t.human}</option>
           <option value="bot">{t.bots}</option>
-        </select>
+        </select>}
         <input type="search" className={control} value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t.search} aria-label={t.search} />
         <button type="button" className={`${control} cursor-pointer hover:border-brand`} title={t.help.csv} onClick={download}>⬇ CSV</button>
       </div>

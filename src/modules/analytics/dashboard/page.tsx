@@ -128,9 +128,23 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   ] as const;
   const activeFilter = [filter.path, filter.param && `${filter.param}=${filter.value}`, filter.ip && `IP ${mask(filter.ip)}`].filter(Boolean).join(" · ");
 
-  const robotLog = showBots && (
-    <section className={`mt-8 ${card}`}>
+  // The same two switches, next to every heading whose figures they change.
+  const eye = canSeeIps ? <EyeButton shown={showIps} label={showIps ? t.hideIps : t.showIps} /> : null;
+  const bot = <RobotButton shown={showBots} label={showBots ? t.hideBots : t.showBots} />;
+  const robotHead = (
+    <div className="flex items-start justify-between gap-3">
       <h2 className="text-2xl font-bold">{t.robotLog}<InfoTip tip={tip("robots", t.robotLog)} /></h2>
+      <span className="flex gap-2">{bot}{showBots && eye}</span>
+    </div>
+  );
+  const robotLog = !showBots ? (
+    <section className={`mt-8 ${card}`}>
+      {robotHead}
+      <p className="mt-3 text-muted">{t.robotsHidden}</p>
+    </section>
+  ) : (
+    <section className={`mt-8 ${card}`}>
+      {robotHead}
       <p className="mt-1 text-base text-muted">{report.robots.names.map((n) => `${n.label}: ${number(n.value)}`).join(" · ") || t.empty}</p>
       <div className="mt-3 max-h-96 overflow-auto">
         <table className="w-full min-w-[32rem] text-left text-base">
@@ -269,10 +283,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </>
         )
       ) : linksPage ? (
-        <LinksView period={chosen} context={context} locale={locale} params={query} showIps={showIps} canEdit={canEdit} />
+        <LinksView eye={eye} bot={bot} showBots={showBots} period={chosen} context={context} locale={locale} params={query} showIps={showIps} canEdit={canEdit} />
       ) : accessLog ? (
         <section className={`mt-4 ${card}`}>
-          <h2 className="text-2xl font-bold">{t.accessLog}</h2>
+          <div className="flex items-start justify-between gap-3">
+            <h2 className="text-2xl font-bold">{t.accessLog}</h2>
+            {eye}
+          </div>
           <p className="mt-1 text-base text-muted">{t.accessNote}</p>
           <div className="mt-3 flex flex-wrap items-end justify-between gap-3 text-base">
             <nav aria-label={t.result} className="flex flex-wrap gap-2">
@@ -301,7 +318,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     <td className="pr-3">{t.outcomes[entry.outcome]}</td>
                     <td className="pr-3">{entry.device}</td>
                     <td className="pr-3">{entry.browser}</td>
-                    <td className="break-all tabular-nums">{entry.ip || "–"}</td>
+                    <td className="break-all tabular-nums">{mask(entry.ip)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -340,7 +357,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </>
         )}
       </div>
-      <p className="mt-2 flex items-center gap-1 text-sm text-muted"><ValueIcon kind="robot" value="" />{t.withBotsNote}</p>
+      <div className="mt-2 flex items-center justify-between gap-3 text-sm text-muted">
+        <p className="flex items-center gap-1"><ValueIcon kind="robot" value="" />{t.withBotsNote}</p>
+        {bot}
+      </div>
       {report.truncated && <p className="mt-2 text-base text-muted">{t.truncated}</p>}
 
       <section className={`mt-4 ${card}`}>
@@ -402,10 +422,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       {canSeeIps && <div className={`mt-8 ${showIps ? "max-h-[32rem] overflow-auto" : ""}`}>
         {showIps ? (
-          <RankingCard kind="ip" title={t.ips} tip={tip("ips", t.ips)} data={report.ips} empty={t.empty} href={(label) => link({ ...filter, ip: label })} />
+          <RankingCard kind="ip" action={eye} title={t.ips} tip={tip("ips", t.ips)} data={report.ips} empty={t.empty} href={(label) => link({ ...filter, ip: label })} />
         ) : (
           <section className={card}>
-            <h2 className="text-2xl font-bold">{t.ips}<InfoTip tip={tip("ips", t.ips)} /></h2>
+            <div className="flex items-start justify-between gap-3">
+              <h2 className="text-2xl font-bold">{t.ips}<InfoTip tip={tip("ips", t.ips)} /></h2>
+              {eye}
+            </div>
             <p className="mt-3 text-muted">{t.ipsHidden}</p>
           </section>
         )}
@@ -414,7 +437,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </>
       ) : (
         <>
-          <LivePanel key={filterQuery.toString()} query={filterQuery.toString()} showIps={showIps} t={t} />
+          <LivePanel action={eye} key={filterQuery.toString()} query={filterQuery.toString()} showIps={showIps} t={t} />
           {robotLog}
         </>
       )}

@@ -44,8 +44,8 @@ export function Stat({ label, value, tip, icon, suffix = "", previous, previousL
   );
 }
 
-export function RankingCard({ title, data, empty, href, tip, kind, titleKind }: {
-  title: string; data: Ranking; empty: string; href?: (label: string) => string; tip: Tip; kind?: Kind; titleKind?: string;
+export function RankingCard({ title, data, empty, href, tip, kind, titleKind, action }: {
+  title: string; data: Ranking; empty: string; href?: (label: string) => string; tip: Tip; kind?: Kind; titleKind?: string; action?: React.ReactNode;
 }) {
   const max = Math.max(1, ...data.map((d) => d.value));
   const total = data.reduce((sum, d) => sum + d.value, 0);
@@ -53,10 +53,13 @@ export function RankingCard({ title, data, empty, href, tip, kind, titleKind }: 
   const complete = data.length < 8;
   return (
     <section className="rise relative rounded-2xl border border-navy/10 bg-white p-5 shadow-sm transition hover:shadow-md">
-      <h2 className="flex items-center gap-2 text-2xl font-bold">
-        {titleKind && <ValueIcon kind="param" value={titleKind} />}
-        <span>{title}<InfoTip tip={tip} /></span>
-      </h2>
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="flex items-center gap-2 text-2xl font-bold">
+          {titleKind && <ValueIcon kind="param" value={titleKind} />}
+          <span>{title}<InfoTip tip={tip} /></span>
+        </h2>
+        {action}
+      </div>
       {data.length === 0 && <p className="mt-3 text-muted">{empty}</p>}
       <ul className="mt-3 grid gap-1.5 text-base">
         {data.map((d) => (

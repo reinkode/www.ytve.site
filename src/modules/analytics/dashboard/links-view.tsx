@@ -17,7 +17,7 @@ import { TrendChart } from "./visuals";
 const card = "relative rounded-2xl border border-navy/10 bg-white p-5 shadow-sm";
 const date = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2 text-base";
 
-export async function LinksView({ locale, params, showIps, canEdit, context, period: chosen }: { period: Period; context: Context; locale: Locale; params: Record<string, string | undefined>; showIps: boolean; canEdit: boolean }) {
+export async function LinksView({ locale, params, showIps, canEdit, context, period: chosen, eye, bot, showBots }: { eye: React.ReactNode; bot: React.ReactNode; showBots: boolean; period: Period; context: Context; locale: Locale; params: Record<string, string | undefined>; showIps: boolean; canEdit: boolean }) {
   const t = linksText[locale];
   const { live, days, custom, params: period } = chosen;
   const range = custom ?? lastDays(live ? 2 : days);
@@ -112,14 +112,24 @@ export async function LinksView({ locale, params, showIps, canEdit, context, per
         )}
       </section>
       <Globe data={locations} t={g} help={<Hint text={g.help} />} />
-      <ClickStream locale={locale} rows={stream} showIps={showIps} />
+      <ClickStream locale={locale} rows={stream} showIps={showIps} showBots={showBots} actions={<span className="flex gap-2">{bot}{eye}</span>} />
       <Conversions locale={locale} rows={conversions} visitors={report.visitors} converted={report.converted} />
       <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <RankingCard title={t.referrers} tip={tip("referrers", t.referrers)} data={report.referrers} empty={t.empty} kind="source" />
         <RankingCard title={t.devices} tip={tip("devices", t.devices)} data={report.devices} empty={t.empty} kind="device" />
         <RankingCard title={t.browsers} tip={tip("browsers", t.browsers)} data={report.browsers} empty={t.empty} kind="browser" />
         <RankingCard title={t.received} tip={tip("received", t.received)} data={report.params} empty={t.empty} />
-        {showIps && <RankingCard title={t.addresses} tip={tip("ips", t.addresses)} data={report.addresses} empty={t.empty} kind="ip" />}
+        {showIps ? (
+          <RankingCard action={eye} title={t.addresses} tip={tip("ips", t.addresses)} data={report.addresses} empty={t.empty} kind="ip" />
+        ) : eye && (
+          <section className={card}>
+            <div className="flex items-start justify-between gap-3">
+              <h2 className="text-2xl font-bold">{t.addresses}<InfoTip tip={tip("ips", t.addresses)} /></h2>
+              {eye}
+            </div>
+            <p className="mt-3 text-muted">{s.ipsHidden}</p>
+          </section>
+        )}
       </div>
     </>
   );
