@@ -6,7 +6,7 @@ import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
 import world from "world-atlas/countries-110m.json";
 import type { Locations, Point } from "../server/geo";
-import { CountryMap } from "./country-map";
+import { CountryMap, loadRegions } from "./country-map";
 
 export type GlobeText = {
   title: string; help: string; countries: string; places: string; visits: string; visitors: string; unknown: string;
@@ -37,6 +37,10 @@ export function Globe({ data, t, help }: { data: Locations; t: GlobeText; help: 
   const [fade, setFade] = useState(1);
   const [leaving, setLeaving] = useState(false);
   const frame = useRef(0);
+  // Keeps the card as tall as before while one view replaces the other, so the page does not jump.
+  const stage = useRef<HTMLDivElement>(null);
+  const [hold, setHold] = useState(0);
+  const keepHeight = () => setHold(stage.current?.offsetHeight ?? 0);
   const before = useRef({ zoom: 1, spin: false });
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
   const drag = useRef<{ x: number; y: number; start: [number, number] } | null>(null);
@@ -118,50 +122,59 @@ export function Globe({ data, t, help }: { data: Locations; t: GlobeText; help: 
     const p = anchor(code);
     if (!p || still() || flying) return setCountry(code);
     before.current = { zoom, spin };
-    const open = () => {
-      setCountry(code);
-      setFade(1);
-    };
+    keepHeight();
+    // The outlines are fetched during the flight; the map opens when both are ready.
+    const outlines = loadRegions(code).catch(() => null);
+    const open = () =>
+      void outlines.then(() => {
+        setCountry(code);
+        setFade(1);
+        setCamera({ k: 1, x: W / 2, y: H / 2 });
+      });
     if (!flat) {
       const [x, y] = rotation;
       const dx = ((((-p.lon - x) % 360) + 540) % 360) - 180;
       return fly((e, t) => {
         setRotation([x + dx * e, y + (-p.lat - y) * e]);
         setZoom(zoom + (7 - zoom) * e);
-        setFade(1 - Math.max(0, t - 0.65) / 0.35);
+        setFade(1 - 0.75 * Math.max(0, t - 0.65) / 0.35);
       }, open);
     }
     const xy = projection([p.lon, p.lat]) ?? [W / 2, H / 2];
     fly((e, t) => {
       setCamera({ k: 1 + 5 * e, x: W / 2 + (xy[0] - W / 2) * e, y: H / 2 + (xy[1] - H / 2) * e });
-      setFade(1 - Math.max(0, t - 0.65) / 0.35);
-    }, () => {
-      open();
-      setCamera({ k: 1, x: W / 2, y: H / 2 });
-    });
+      setFade(1 - 0.75 * Math.max(0, t - 0.65) / 0.35);
+    }, open);
   };
   /** The way back: the country shrinks and the camera pulls away from the same spot. */
   const leave = () => {
     const p = anchor(country);
     if (!p || still()) return setCountry("");
     setLeaving(true);
+    keepHeight();
     setTimeout(() => {
       setLeaving(false);
       setCountry("");
+      // The first frame of the globe must already be where the map left off.
+      setFade(0.25);
       const to = Math.min(before.current.zoom, 3);
       if (!flat) {
         setRotation([-p.lon, -p.lat]);
         setZoom(7);
         return fly((e, t) => {
           setZoom(7 + (to - 7) * e);
-          setFade(Math.min(1, t / 0.35));
-        }, () => setSpin(before.current.spin));
+          setFade(0.25 + 0.75 * Math.min(1, t / 0.35));
+        }, () => {
+          setSpin(before.current.spin);
+          setHold(0);
+        });
       }
       const xy = geoNaturalEarth1().scale(118 * zoom).translate([W / 2, H / 2])([p.lon, p.lat]) ?? [W / 2, H / 2];
+      setCamera({ k: 6, x: xy[0], y: xy[1] });
       fly((e, t) => {
         setCamera({ k: 6 - 5 * e, x: xy[0] + (W / 2 - xy[0]) * e, y: xy[1] + (H / 2 - xy[1]) * e });
-        setFade(Math.min(1, t / 0.35));
-      });
+        setFade(0.25 + 0.75 * Math.min(1, t / 0.35));
+      }, () => setHold(0));
     }, 350);
   };
   // A bubble of one country opens it; one that mixes countries moves closer until they part.
@@ -181,6 +194,7 @@ export function Globe({ data, t, help }: { data: Locations; t: GlobeText; help: 
     <section className="relative mt-4 rounded-2xl border border-navy/10 bg-white p-5 shadow-sm">
       <h3 className="text-2xl font-bold">{t.title}{help}</h3>
       {data.countries.length === 0 && <p className="mt-2 text-muted">{t.empty}</p>}
+      <div ref={stage} style={hold ? { minHeight: hold } : undefined}>
       {opened ? (
         <CountryMap code={country} name={opened.label} places={data.places.filter((p) => p.code === country)} t={t} leaving={leaving} onBack={leave} />
       ) : (
@@ -277,6 +291,7 @@ export function Globe({ data, t, help }: { data: Locations; t: GlobeText; help: 
       </div>
       </>
       )}
+      </div>
       <p className="mt-3 text-xs text-muted">
         {data.unknown > 0 && <>{t.unknown}: {data.unknown}. </>}
         {t.credit} <a href="https://db-ip.com" target="_blank" rel="noreferrer" className="underline">IP Geolocation by DB-IP</a>.

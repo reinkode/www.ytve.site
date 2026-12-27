@@ -1,4 +1,5 @@
 // Server-only, cookieless statistics.
+import { browserLanguage } from "./language";
 import { createHash } from "node:crypto";
 import { isHostingRobot, normalizePath, parseParams } from "./address";
 import { db, isDatabaseConfigured } from "./db";
@@ -44,10 +45,10 @@ export async function recordEvent(headers: Headers, type: EventType, data: Event
   if (isHostingRobot(clientIp(headers), params)) return;
   try {
     await db(
-      `INSERT INTO events (day, created_at, type, path, lang, referrer, source, medium, campaign, device, browser, visitor, slug, params, ip)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO events (day, created_at, type, path, lang, referrer, source, medium, campaign, device, browser, visitor, slug, params, ip, browser_lang)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [day, now, type, path, clean(data.lang, 5), clean(data.referrer), params.utm_source ?? "",
-        params.utm_medium ?? "", params.utm_campaign ?? "", device(ua), browser(ua), visitor, clean(data.slug, 64), JSON.stringify(params), clientIp(headers).slice(0, 45)],
+        params.utm_medium ?? "", params.utm_campaign ?? "", device(ua), browser(ua), visitor, clean(data.slug, 64), JSON.stringify(params), clientIp(headers).slice(0, 45), browserLanguage(headers)],
     );
   } catch (error) {
     console.error("Statistics error:", error instanceof Error ? error.message : error);

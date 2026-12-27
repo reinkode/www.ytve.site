@@ -1,6 +1,34 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { ES, US } from "country-flag-icons/string/3x2";
 import { localeCookie, type Locale } from "../config";
+
+const languages: { id: Locale; name: string; flag: string }[] = [{ id: "en", name: "English", flag: US }, { id: "es", name: "Español", flag: ES }];
+
+function choose(locale: Locale) {
+  document.cookie = `${localeCookie}=${locale}; path=/; max-age=31536000; samesite=lax`;
+  window.location.reload();
+}
+
+const Flag = ({ svg }: { svg: string }) => (
+  // eslint-disable-next-line @next/next/no-img-element
+  <img src={`data:image/svg+xml,${encodeURIComponent(svg)}`} alt="" width={21} height={14} className="rounded-sm" />
+);
+
+/** The languages inside a menu, with the one in use marked. */
+export function LanguageChoice({ locale, label }: { locale: Locale; label: string }) {
+  return (
+    <div role="group" aria-label={label} className="border-t border-navy/10 py-1">
+      <p className="px-3 py-1 text-sm text-muted">{label}</p>
+      {languages.map((l) => (
+        <button key={l.id} type="button" lang={l.id} aria-pressed={l.id === locale} onClick={() => l.id !== locale && choose(l.id)}
+          className="flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-left hover:bg-mist aria-pressed:font-bold">
+          <Flag svg={l.flag} />{l.name}{l.id === locale && <span className="ml-auto" aria-hidden="true">✓</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function DeleteButton({ label, question }: { label: string; question: string }) {
   return (
@@ -11,15 +39,13 @@ export function DeleteButton({ label, question }: { label: string; question: str
   );
 }
 
+/** Shows the language in use; pressing it changes to the other one. */
 export function LanguageButton({ locale }: { locale: Locale }) {
-  const other: Locale = locale === "en" ? "es" : "en";
+  const [current, other] = locale === "en" ? languages : [languages[1], languages[0]];
   return (
-    <button type="button" className="cursor-pointer rounded-md border-2 border-navy/30 px-2 py-1 font-display text-lg font-bold uppercase"
-      onClick={() => {
-        document.cookie = `${localeCookie}=${other}; path=/; max-age=31536000; samesite=lax`;
-        window.location.reload();
-      }}>
-      {other}
+    <button type="button" title={other.name} aria-label={`${current.name} → ${other.name}`} onClick={() => choose(other.id)}
+      className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border-2 border-navy/30 px-2 py-1 font-display text-lg font-bold uppercase">
+      <Flag svg={current.flag} />{current.id}
     </button>
   );
 }
@@ -74,6 +100,14 @@ export function WorkspaceSwitch({ label, current, options }: { label: string; cu
       {options.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
     </select>
   );
+}
+
+/** Keeps the chosen period until the browser is closed, for both Stats and Links. */
+export function RememberPeriod({ value }: { value: string }) {
+  useEffect(() => {
+    document.cookie = `period=${encodeURIComponent(value)}; path=/dashboard; samesite=strict`;
+  }, [value]);
+  return null;
 }
 
 /** Each visit pushes the end of the session forward. */

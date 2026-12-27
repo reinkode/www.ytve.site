@@ -47,7 +47,7 @@ export async function removeStatistics(form: FormData) {
   // Deleting everything must be asked for explicitly, never by a missing field.
   if (path) await deleteStatistics(normalizePath(path));
   else if (form.get("all") === "yes" && allowsGenerally(context, "purge")) await deleteStatistics();
-  redirect("/dashboard/?days=30&deleted=1");
+  redirect("/dashboard/?deleted=1");
 }
 
 /** Up to 20 additional parameters that fit in the column. */

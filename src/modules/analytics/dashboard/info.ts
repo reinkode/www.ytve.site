@@ -182,6 +182,10 @@ const entries: Record<string, Record<Locale, Info>> = {
     es: ["Programa usado; In-app es dentro de Instagram, TikTok o Facebook.", "Ayuda a detectar fallos de visualización.", "Se lee de la identificación del navegador."],
   },
   languages: {
+    en: ["Preferred language of the visitor's browser.", "Shows which languages your audience uses.", "The browser sends it with each visit."],
+    es: ["Idioma preferido del navegador de quien visita.", "Muestra qué idiomas usa tu audiencia.", "El navegador lo envía con cada visita."],
+  },
+  pageLanguages: {
     en: ["Language of the page viewed.", "Shows which translation is used more.", "From the address (/es/ or /en/)."],
     es: ["Idioma de la página vista.", "Muestra qué traducción se usa más.", "De la dirección (/es/ o /en/)."],
   },

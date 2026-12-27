@@ -4,10 +4,12 @@ import { cookies, headers } from "next/headers";
 import { listAccess, outcomes, recordAccess } from "../server/access";
 import { normalizePath } from "../server/address";
 import { isDatabaseConfigured } from "../server/db";
-import { customRange, getReport, lastDays, type Filter } from "../server/report";
+import { withFlags } from "../server/language";
+import { PERIOD_COOKIE, periodDays, periodOf } from "../shared/period";
+import { getReport, lastDays, type Filter } from "../server/report";
 import { login, logout, removeStatistics } from "./actions";
 import { InfoTip, RankingCard, Stat, type Tip } from "./charts";
-import { DeleteButton, EyeButton, KeepSignedIn, LanguageButton, LocalTime, MarkOwner, Menu, RobotButton, WorkspaceSwitch } from "./controls";
+import { DeleteButton, EyeButton, KeepSignedIn, LanguageButton, LanguageChoice, LocalTime, MarkOwner, Menu, RememberPeriod, RobotButton, WorkspaceSwitch } from "./controls";
 import { LivePanel } from "./live";
 import { Icon, ValueIcon, type Glyph } from "./icons";
 import { locate } from "../server/geo";
@@ -28,13 +30,12 @@ import { MembersView, WorkspacesView } from "./workspaces-view";
 
 export const dynamic = "force-dynamic";
 
-const ranges = [7, 30, 90];
 const field = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2 text-base";
 const card = "relative rounded-2xl border border-navy/10 bg-white p-5 shadow-sm";
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const query = await searchParams;
-  const { days: rawDays, error, deleted, path: rawPath, param, value, from, to, view, ip } = query;
+  const { error, deleted, path: rawPath, param, value, view, ip } = query;
   const linksPage = view === "links";
   const locale = await getLocale();
   const t = text[locale];
@@ -85,12 +86,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const log = accessLog ? await listAccess(result, user).catch(() => []) : [];
   const logHref = (next: string) => `/dashboard/?${new URLSearchParams({ view: "access", ...(next && { result: next }), ...(user && { user }) })}`;
 
-  const days = ranges.includes(Number(rawDays)) ? Number(rawDays) : 30;
-  const custom = customRange(from, to);
   // Without a chosen period the dashboard shows what is happening now.
-  const stats = !linksPage && !config && !profile && Boolean(custom || rawDays);
+  const chosen = periodOf(query, (await cookies()).get(PERIOD_COOKIE)?.value);
+  const { days, custom, params: period } = chosen;
+  const stats = !linksPage && !config && !profile && !chosen.live;
   const range = custom ?? lastDays(days);
-  const period: Record<string, string> = custom ? custom : { days: String(days) };
   const filter: Filter = {
     path: rawPath ? normalizePath(rawPath) : undefined,
     param: param && value ? param : undefined,
@@ -116,14 +116,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const filterQuery = new URLSearchParams(Object.entries(filter).filter((entry): entry is [string, string] => Boolean(entry[1])));
   const hidden = (values: Record<string, string>) => Object.entries(values).map(([name, val]) => <input key={name} type="hidden" name={name} value={val} />);
   const today = lastDays(1).to;
-  const liveHref = filterQuery.size ? `/dashboard/?${filterQuery}` : "/dashboard/";
+  const liveHref = `/dashboard/?${new URLSearchParams([["live", "1"], ...filterQuery])}`;
   const byParam = (key: string) => (label: string) => link({ ...filter, param: key, value: label });
   const tip = (key: string, title = key): Tip => ({ title, rows: infoFor(locale, key).map((value, i) => [headings[locale][i], value]) });
   const percent = (part: number, whole: number) => (whole ? `${((part / whole) * 100).toFixed(1)}%` : "–");
   const allVisits = totals.views + report.robots.views;
   const rankings = [
     [t.sources, report.sources, tip("sources", t.sources), "source"], [t.referrers, report.referrers, tip("referrers", t.referrers), "source"], [t.leadSources, report.leadSources, tip("leadSources", t.leadSources), "source"],
-    [t.devices, report.devices, tip("devices", t.devices), "device"], [t.browsers, report.browsers, tip("browsers", t.browsers), "browser"], [t.languages, report.languages, tip("languages", t.languages), "language"],
+    [t.devices, report.devices, tip("devices", t.devices), "device"], [t.browsers, report.browsers, tip("browsers", t.browsers), "browser"], [t.languages, withFlags(report.languages, locale), tip("languages", t.languages), "language"],
+    [t.pageLanguages, withFlags(report.pageLanguages, locale), tip("pageLanguages", t.pageLanguages), "language"],
   ] as const;
   const activeFilter = [filter.path, filter.param && `${filter.param}=${filter.value}`, filter.ip && `IP ${mask(filter.ip)}`].filter(Boolean).join(" · ");
 
@@ -150,7 +151,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   );
 
   const nav: [string, string, Glyph, boolean, boolean][] = [
-    ["/dashboard/?days=7", linksText[locale].statsNav, "chart", !linksPage && !accessLog && !config && !profile, Boolean(context.role)],
+    ["/dashboard/", linksText[locale].statsNav, "chart", !linksPage && !accessLog && !config && !profile, Boolean(context.role)],
     ["/dashboard/?view=links", linksText[locale].title, "link", linksPage && !profile, Boolean(context.role)],
   ];
   // Everything about the account and its administration hangs from the profile.
@@ -165,6 +166,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <main className="container-page py-6">
       <MarkOwner />
       <KeepSignedIn />
+      {!accessLog && !config && !profile && <RememberPeriod value={new URLSearchParams(period).toString()} />}
       <header className="border-b border-navy/10">
         <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 pb-3">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -181,6 +183,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               {menu.filter((item) => item[4]).map(([href, label, icon, current]) => (
                 <a key={href} href={href} aria-current={current ? "page" : undefined} className={entry}><Icon name={icon} />{label}</a>
               ))}
+              <LanguageChoice locale={locale} label={t.language} />
               <form action={logout} className="border-t border-navy/10"><button type="submit" className={`cursor-pointer ${entry}`}><Icon name="exit" />{t.signOut}</button></form>
             </Menu>
             <LanguageButton locale={locale} />
@@ -233,7 +236,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             className="rounded-md border border-navy/20 bg-white px-3 py-2 font-semibold aria-[current=page]:bg-brand aria-[current=page]:text-white">
             {t.live}
           </a>
-          {ranges.map((r) => (
+          {periodDays.map((r) => (
             <a key={r} href={link(filter, { days: String(r) })} aria-current={stats && !custom && r === days ? "page" : undefined}
               className="rounded-md border border-navy/20 bg-white px-3 py-2 aria-[current=page]:bg-navy aria-[current=page]:text-white">
               {t.range.replace("{days}", String(r))}
@@ -267,7 +270,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </>
         )
       ) : linksPage ? (
-        <LinksView context={context} locale={locale} params={query} showIps={showIps} canEdit={canEdit} />
+        <LinksView period={chosen} context={context} locale={locale} params={query} showIps={showIps} canEdit={canEdit} />
       ) : accessLog ? (
         <section className={`mt-4 ${card}`}>
           <h2 className="text-2xl font-bold">{t.accessLog}</h2>
@@ -312,7 +315,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {activeFilter && (
         <p className="mt-3 text-base">
           {t.showing} <strong>{activeFilter}</strong>{" "}
-          <a href={stats ? link({}) : "/dashboard/"} className="ml-2 underline underline-offset-4">{t.clear}</a>
+          <a href={stats ? link({}) : "/dashboard/?live=1"} className="ml-2 underline underline-offset-4">{t.clear}</a>
           {stats && <span className="block text-muted">{t.filterNote}</span>}
         </p>
       )}

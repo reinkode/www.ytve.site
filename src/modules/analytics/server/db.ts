@@ -56,6 +56,7 @@ async function connect(): Promise<Query> {
   await query("ALTER TABLE access ADD COLUMN ip VARCHAR(45) NOT NULL DEFAULT ''").catch(() => {});
   await query("ALTER TABLE access ADD COLUMN username VARCHAR(40) NOT NULL DEFAULT ''").catch(() => {});
   await query("ALTER TABLE shortlinks ADD COLUMN workspace VARCHAR(40) NOT NULL DEFAULT ''").catch(() => {});
+  await query("ALTER TABLE events ADD COLUMN browser_lang VARCHAR(12) NOT NULL DEFAULT ''").catch(() => {});
   for (const column of ["folder VARCHAR(80)", "tags VARCHAR(300)", "params VARCHAR(1000)"])
     await query(`ALTER TABLE shortlinks ADD COLUMN ${column} NOT NULL DEFAULT ''`).catch(() => {});
   return query;

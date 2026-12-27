@@ -6,6 +6,6 @@
   .grow-x { animation: grow-x 0.7s ease-out both; transform-origin: left; }
 }
 @keyframes rise { from { transform: translateY(8px); } }
-@keyframes map-in { from { opacity: 0; transform: scale(0.45); } }
-@keyframes map-out { to { opacity: 0; transform: scale(0.45); } }
+@keyframes map-in { from { opacity: 0.25; transform: scale(0.55); } }
+@keyframes map-out { to { opacity: 0.25; transform: scale(0.55); } }
 @keyframes grow-x { from { transform: scaleX(0); } }

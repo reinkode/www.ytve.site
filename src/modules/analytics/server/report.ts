@@ -7,7 +7,7 @@ const LIMIT = 50_000;
 
 export const utmKeys = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"];
 
-export type Ranking = { label: string; value: number }[];
+export type Ranking = { label: string; value: number; name?: string; flag?: string }[];
 export type Filter = { path?: string; param?: string; value?: string; ip?: string };
 
 function ranking(labels: string[], top = 8): Ranking {
@@ -169,7 +169,9 @@ export async function getReport(range: Range, filter: Filter = {}, pages?: Pages
     leadSources: ranking(leads.map((row) => sourceOf(String(row.visitor)))),
     devices: ranking(views.map((row) => String(row.device))),
     browsers: ranking(views.map((row) => String(row.browser))),
-    languages: ranking(views.map((row) => String(row.lang))),
+    // Records from before the browser's language was stored have none and are left out.
+    languages: ranking(views.map((row) => String(row.browser_lang ?? ""))),
+    pageLanguages: ranking(views.map((row) => String(row.lang))),
   };
 }
 

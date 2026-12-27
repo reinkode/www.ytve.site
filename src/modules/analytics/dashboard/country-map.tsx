@@ -11,11 +11,25 @@ import type { GlobeText } from "./globe";
 type Region = Feature<Geometry, { n?: string }>;
 const W = 640;
 const H = 440;
+// Outlines already fetched, so a map can be drawn on its very first frame.
+const fetched = new Map<string, Region[]>();
+
+export async function loadRegions(code: string) {
+  const known = fetched.get(code);
+  if (known) return known;
+  const response = await fetch(`/analytics-regions/${code}.json`);
+  if (!response.ok) throw new Error("no regions");
+  const topology = (await response.json()) as Topology<{ regions: GeometryCollection<{ n?: string }> }>;
+  const regions = feature(topology, topology.objects.regions).features as Region[];
+  fetched.set(code, regions);
+  return regions;
+}
+
 const button = "cursor-pointer rounded-md border border-navy/20 bg-white px-3 py-1 text-sm hover:border-brand";
 
 /** Regions of one country with the visits of each. The outlines are served by the website itself. */
 export function CountryMap({ code, name, places, t, leaving, onBack }: { code: string; name: string; places: Point[]; t: GlobeText; leaving: boolean; onBack: () => void }) {
-  const [regions, setRegions] = useState<Region[] | null>(null);
+  const [regions, setRegions] = useState<Region[] | null>(() => fetched.get(code) ?? null);
   const [failed, setFailed] = useState(false);
   const [view, setView] = useState({ zoom: 1, x: 0, y: 0 });
   const [hover, setHover] = useState(-1);
@@ -23,12 +37,11 @@ export function CountryMap({ code, name, places, t, leaving, onBack }: { code: s
 
   useEffect(() => {
     let current = true;
-    setRegions(null);
+    setRegions(fetched.get(code) ?? null);
     setFailed(false);
     setView({ zoom: 1, x: 0, y: 0 });
-    fetch(`/analytics-regions/${code}.json`)
-      .then((response) => (response.ok ? response.json() : Promise.reject()))
-      .then((topology: Topology<{ regions: GeometryCollection<{ n?: string }> }>) => current && setRegions(feature(topology, topology.objects.regions).features as Region[]))
+    loadRegions(code)
+      .then((found) => current && setRegions(found))
       .catch(() => current && setFailed(true));
     return () => {
       current = false;
@@ -69,7 +82,7 @@ export function CountryMap({ code, name, places, t, leaving, onBack }: { code: s
   });
 
   return (
-    <div className={leaving ? "map-out" : undefined}>
+    <div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <button type="button" className={button} onClick={onBack}>← {t.back}</button>
         <button type="button" className={button} aria-label={t.zoomIn} title={t.zoomIn} onClick={() => zoom(1.6)}>＋</button>
@@ -81,7 +94,7 @@ export function CountryMap({ code, name, places, t, leaving, onBack }: { code: s
           {failed && <p className="text-muted">{t.noRegions}</p>}
           {!failed && !draw && <p className="text-muted">{t.loading}</p>}
           {draw && (
-            <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={name} className="map-in w-full cursor-grab touch-none select-none overflow-hidden rounded-xl bg-mist active:cursor-grabbing"
+            <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={name} className={`${leaving ? "map-out" : "map-in"} w-full cursor-grab touch-none select-none overflow-hidden rounded-xl bg-mist active:cursor-grabbing`}
               onPointerDown={(event) => {
                 event.currentTarget.setPointerCapture(event.pointerId);
                 drag.current = { x: event.clientX, y: event.clientY };

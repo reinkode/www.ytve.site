@@ -3,11 +3,12 @@ import { contextLinks, type Context } from "../server/context";
 import { locate, placeLookup } from "../server/geo";
 import { Globe } from "./globe";
 import { globeText } from "./globe-text";
-import { customRange, getLinkReport, lastDays } from "../server/report";
+import { getLinkReport, lastDays } from "../server/report";
 import { isExpired, targetUrl } from "../server/shortlinks";
 import { InfoTip, RankingCard, Stat } from "./charts";
 import { headings, infoFor } from "./info";
 import { ClickStream, Conversions } from "./links-activity";
+import { periodDays, type Period } from "../shared/period";
 import { linksText } from "./links-text";
 import { text } from "./text";
 import { AutoRefresh, Hint, LinkManager } from "./links-ui";
@@ -16,13 +17,10 @@ import { TrendChart } from "./visuals";
 const card = "relative rounded-2xl border border-navy/10 bg-white p-5 shadow-sm";
 const date = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2 text-base";
 
-export async function LinksView({ locale, params, showIps, canEdit, context }: { context: Context; locale: Locale; params: Record<string, string | undefined>; showIps: boolean; canEdit: boolean }) {
+export async function LinksView({ locale, params, showIps, canEdit, context, period: chosen }: { period: Period; context: Context; locale: Locale; params: Record<string, string | undefined>; showIps: boolean; canEdit: boolean }) {
   const t = linksText[locale];
-  const days = [7, 30, 90].includes(Number(params.days)) ? Number(params.days) : 30;
-  const live = Boolean(params.live);
-  const custom = live ? undefined : customRange(params.from, params.to);
+  const { live, days, custom, params: period } = chosen;
   const range = custom ?? lastDays(live ? 2 : days);
-  const period: Record<string, string> = live ? { live: "1" } : custom ? custom : { days: String(days) };
   const links = await contextLinks(context);
   // In the general view each link says which business it belongs to.
   const space = (id: string) => (context.workspace ? "" : (context.choices.find((w) => w.id === id)?.name ?? ""));
@@ -65,7 +63,7 @@ export async function LinksView({ locale, params, showIps, canEdit, context }: {
             className="rounded-md border border-navy/20 bg-white px-3 py-2 font-semibold aria-[current=page]:bg-brand aria-[current=page]:text-white">
             {s.live}
           </a>
-          {[7, 30, 90].map((d) => (
+          {periodDays.map((d) => (
             <a key={d} href={linksHref({ days: String(d) })} aria-current={!live && !custom && d === days ? "page" : undefined}
               className="rounded-md border border-navy/20 bg-white px-3 py-2 aria-[current=page]:bg-navy aria-[current=page]:text-white">
               {t.last.replace("{days}", String(d))}

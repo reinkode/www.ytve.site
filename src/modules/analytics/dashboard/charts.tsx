@@ -63,11 +63,11 @@ export function RankingCard({ title, data, empty, href, tip, kind, titleKind }: 
           <li key={d.label} className="group/row relative overflow-hidden rounded-lg">
             <div className="grow-x absolute inset-y-0 left-0 rounded-lg border-l-4 border-brand bg-brand/10 transition-colors group-hover/row:bg-brand/20" style={{ width: `${(d.value / max) * 100}%` }} />
             <div className="relative flex items-center gap-2 py-1.5 pl-3 pr-2">
-              {kind && <ValueIcon kind={kind} value={d.label} />}
+              {kind && <ValueIcon kind={kind} value={d.label} flag={d.flag} />}
               {href ? (
-                <a href={href(d.label)} className="truncate hover:text-brand hover:underline" title={d.label}>{d.label}</a>
+                <a href={href(d.label)} className="truncate hover:text-brand hover:underline" title={d.label}>{d.name ?? d.label}</a>
               ) : (
-                <span className="truncate" title={d.label}>{d.label}</span>
+                <span className="truncate" title={d.label}>{d.name ?? d.label}</span>
               )}
               <span className="ml-auto pl-2 font-semibold tabular-nums">{d.value.toLocaleString("en")}</span>
               {complete && <span className="w-11 text-right text-sm tabular-nums text-muted">{Math.round((d.value / total) * 100)}%</span>}

@@ -99,8 +99,10 @@ const known = (map: Record<string, string>, key: string) => (Object.hasOwn(map, 
 export type Kind = "source" | "device" | "browser" | "language" | "ip" | "robot" | "path" | "param";
 
 /** The icon that goes with a value of the given kind. */
-export function ValueIcon({ kind, value }: { kind: Kind; value: string }) {
+export function ValueIcon({ kind, value, flag }: { kind: Kind; value: string; flag?: string }) {
   const lower = value.toLowerCase();
+  // eslint-disable-next-line @next/next/no-img-element
+  if (kind === "language" && flag) return <img src={flag} alt="" width={18} height={12} className="shrink-0 rounded-sm" />;
   if (kind === "language") return <span className="shrink-0 rounded bg-navy px-1 text-[0.65rem] font-bold uppercase leading-4 text-white">{value}</span>;
   if (kind === "device") return <Icon name={value === "mobile" || value === "tablet" ? value : "desktop"} />;
   if (kind === "ip") return <Icon name="server" />;
