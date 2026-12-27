@@ -1,5 +1,5 @@
 // Server-only aggregation and deletion of statistics.
-import { normalizePath, type Params } from "@/lib/address";
+import { isHostingRobot, normalizePath, type Params } from "@/lib/address";
 import { db, type Row } from "@/lib/db";
 
 const LIMIT = 50_000;
@@ -42,6 +42,8 @@ export function customRange(from?: string, to?: string): Range | undefined {
   return { from: dayOf(start), to: dayOf(end) };
 }
 
+const isRobot = (row: Row) => isHostingRobot(String(row.ip ?? ""), paramsOf(row));
+
 const matches = (row: Row, filter: Filter) =>
   (!filter.path || row.path === filter.path) && (!filter.ip || row.ip === filter.ip) && (!filter.param || paramsOf(row)[filter.param] === filter.value);
 
@@ -51,7 +53,7 @@ export async function getLive(filter: Filter = {}) {
   const since = new Date(now - 30 * 60_000).toISOString();
   const stored = await db("SELECT * FROM events WHERE day >= ? AND created_at >= ? ORDER BY id DESC LIMIT 5000", [since.slice(0, 10), since]);
   const views = stored
-    .filter((row) => row.type === "view")
+    .filter((row) => row.type === "view" && !isRobot(row))
     .map((row) => ({ ...row, path: normalizePath(String(row.path)) }) as Row)
     .filter((row) => matches(row, filter));
   const age = (row: Row) => Math.max(0, Math.floor((now - Date.parse(String(row.created_at))) / 60_000));
@@ -78,7 +80,7 @@ export async function getReport(range: Range, filter: Filter = {}) {
   const length = Math.round((Date.parse(range.to) - Date.parse(range.from)) / DAY) + 1;
   const dates = Array.from({ length }, (_, i) => dayOf(Date.parse(range.from) + i * DAY));
   const stored = await db(`SELECT * FROM events WHERE day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, [range.from, range.to]);
-  const rows = stored.map((row) => ({ ...row, path: normalizePath(String(row.path)) }) as Row);
+  const rows = stored.filter((row) => !isRobot(row)).map((row) => ({ ...row, path: normalizePath(String(row.path)) }) as Row);
   const allViews = rows.filter((row) => row.type === "view");
 
   const filtered = Boolean(filter.path || filter.param || filter.ip);

@@ -27,3 +27,7 @@ export function parseParams(search: string): Params {
   }
   return params;
 }
+
+/** Requests made by the hosting itself (LiteSpeed page optimiser, Hostinger network) are not visitors. */
+export const isHostingRobot = (ip: string, params: Params) =>
+  "lscwp_ctrl" in params || ip.toLowerCase().startsWith("2a02:4780:") || ip === "217.65.157.110";

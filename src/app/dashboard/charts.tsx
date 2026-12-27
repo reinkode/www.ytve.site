@@ -1,9 +1,25 @@
 import type { Ranking } from "@/lib/report";
 
-export function Stat({ label, value }: { label: string; value: string }) {
+export type Tip = { title: string; rows: [string, string][] };
+
+/** Explains a figure on hover, focus or tap. Its card must be positioned (relative). */
+export function InfoTip({ tip }: { tip: Tip }) {
   return (
-    <div className="rounded-lg border border-navy/10 bg-white p-4">
-      <p className="text-base text-muted">{label}</p>
+    <span tabIndex={0} aria-label={tip.title} className="group ml-2 inline-flex size-5 cursor-help items-center justify-center rounded-full border border-muted align-middle font-sans text-xs font-bold normal-case text-muted">
+      i
+      <span role="tooltip" className="pointer-events-none absolute inset-x-2 top-14 z-20 hidden rounded-md bg-navy p-3 text-left text-sm font-normal text-white shadow-lg group-hover:block group-focus:block">
+        {tip.rows.map(([name, value]) => (
+          <span key={name} className="mt-1 block first:mt-0"><strong>{name}:</strong> {value}</span>
+        ))}
+      </span>
+    </span>
+  );
+}
+
+export function Stat({ label, value, tip }: { label: string; value: string; tip: Tip }) {
+  return (
+    <div className="relative rounded-lg border border-navy/10 bg-white p-4">
+      <p className="text-base text-muted">{label}<InfoTip tip={tip} /></p>
       <p className="mt-1 text-3xl font-semibold">{value}</p>
     </div>
   );
@@ -30,11 +46,11 @@ export function DailyChart({ data, unit }: { data: { day: string; views: number 
   );
 }
 
-export function RankingCard({ title, data, empty, href }: { title: string; data: Ranking; empty: string; href?: (label: string) => string }) {
+export function RankingCard({ title, data, empty, href, tip }: { title: string; data: Ranking; empty: string; href?: (label: string) => string; tip: Tip }) {
   const max = Math.max(1, ...data.map((d) => d.value));
   return (
-    <section className="rounded-lg border border-navy/10 bg-white p-5">
-      <h2 className="text-2xl font-bold">{title}</h2>
+    <section className="relative rounded-lg border border-navy/10 bg-white p-5">
+      <h2 className="text-2xl font-bold">{title}<InfoTip tip={tip} /></h2>
       {data.length === 0 && <p className="mt-3 text-muted">{empty}</p>}
       <ul className="mt-3 grid gap-3 text-base">
         {data.map((d) => (

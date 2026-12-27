@@ -5,9 +5,10 @@ import { normalizePath } from "@/lib/address";
 import { isDatabaseConfigured } from "@/lib/db";
 import { customRange, getReport, lastDays, type Filter } from "@/lib/report";
 import { login, logout, removeStatistics } from "./actions";
-import { DailyChart, RankingCard, Stat } from "./charts";
+import { DailyChart, InfoTip, RankingCard, Stat, type Tip } from "./charts";
 import { DeleteButton, EyeButton, LanguageButton, LocalTime, MarkOwner } from "./controls";
 import { LivePanel } from "./live";
+import { headings, infoFor } from "./info";
 import { getLocale } from "./locale";
 import { text } from "./text";
 
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
 
 const ranges = [7, 30, 90];
 const field = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2 text-base";
-const card = "rounded-lg border border-navy/10 bg-white p-5";
+const card = "relative rounded-lg border border-navy/10 bg-white p-5";
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { days: rawDays, error, deleted, path: rawPath, param, value, from, to, view, ip } = await searchParams;
@@ -83,9 +84,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const today = lastDays(1).to;
   const liveHref = filterQuery.size ? `/dashboard/?${filterQuery}` : "/dashboard/";
   const byParam = (key: string) => (label: string) => link({ ...filter, param: key, value: label });
+  const tip = (key: string, title = key): Tip => ({ title, rows: infoFor(locale, key).map((value, i) => [headings[locale][i], value]) });
   const rankings = [
-    [t.sources, report.sources], [t.referrers, report.referrers], [t.leadSources, report.leadSources],
-    [t.devices, report.devices], [t.browsers, report.browsers], [t.languages, report.languages],
+    [t.sources, report.sources, tip("sources", t.sources)], [t.referrers, report.referrers, tip("referrers", t.referrers)], [t.leadSources, report.leadSources, tip("leadSources", t.leadSources)],
+    [t.devices, report.devices, tip("devices", t.devices)], [t.browsers, report.browsers, tip("browsers", t.browsers)], [t.languages, report.languages, tip("languages", t.languages)],
   ] as const;
   const activeFilter = [filter.path, filter.param && `${filter.param}=${filter.value}`, filter.ip && `IP ${mask(filter.ip)}`].filter(Boolean).join(" · ");
 
@@ -190,17 +192,17 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
 
       <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-        <Stat label={t.visitors} value={number(totals.visitors)} />
-        <Stat label={t.views} value={number(totals.views)} />
-        <Stat label={t.subscribe} value={number(totals.subscribe)} />
-        <Stat label={t.video} value={number(totals.video)} />
-        <Stat label={t.leads} value={number(totals.leads)} />
-        <Stat label={t.conversion} value={totals.visitors ? `${((totals.leads / totals.visitors) * 100).toFixed(1)}%` : "–"} />
+        <Stat label={t.visitors} tip={tip("visitors", t.visitors)} value={number(totals.visitors)} />
+        <Stat label={t.views} tip={tip("views", t.views)} value={number(totals.views)} />
+        <Stat label={t.subscribe} tip={tip("subscribe", t.subscribe)} value={number(totals.subscribe)} />
+        <Stat label={t.video} tip={tip("video", t.video)} value={number(totals.video)} />
+        <Stat label={t.leads} tip={tip("leads", t.leads)} value={number(totals.leads)} />
+        <Stat label={t.conversion} tip={tip("conversion", t.conversion)} value={totals.visitors ? `${((totals.leads / totals.visitors) * 100).toFixed(1)}%` : "–"} />
       </div>
       {report.truncated && <p className="mt-2 text-base text-muted">{t.truncated}</p>}
 
       <section className={`mt-4 ${card}`}>
-        <h2 className="text-2xl font-bold">{t.daily}</h2>
+        <h2 className="text-2xl font-bold">{t.daily}<InfoTip tip={tip("daily", t.daily)} /></h2>
         <DailyChart data={report.daily} unit={t.views.toLowerCase()} />
         <details className="mt-3 text-base">
           <summary className="cursor-pointer underline underline-offset-4">{t.table}</summary>
@@ -212,7 +214,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </section>
 
       <section className={`mt-4 ${card}`}>
-        <h2 className="text-2xl font-bold">{t.addresses}</h2>
+        <h2 className="text-2xl font-bold">{t.addresses}<InfoTip tip={tip("addresses", t.addresses)} /></h2>
         <div className="mt-3 max-h-96 overflow-auto">
           <table className="w-full min-w-[32rem] text-left text-base tabular-nums">
             <thead><tr><th className="py-2">{t.address}</th><th className="text-right">{t.views}</th><th className="text-right">{t.visitors}</th><th className="text-right">{t.leads}</th><th className="text-right">{t.actions}</th></tr></thead>
@@ -239,25 +241,25 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       <h2 className="mt-8 text-3xl font-bold">{t.utm}</h2>
       <div className="mt-3 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {report.utm.map((p) => <RankingCard key={p.key} title={p.key} data={p.data} empty={t.empty} href={byParam(p.key)} />)}
+        {report.utm.map((p) => <RankingCard key={p.key} title={p.key} data={p.data} empty={t.empty} href={byParam(p.key)} tip={tip(p.key)} />)}
       </div>
 
       <h2 className="mt-8 text-3xl font-bold">{t.otherParams}</h2>
       {report.otherParams.length === 0 && <p className="mt-2 text-muted">{t.noParams}</p>}
       <div className="mt-3 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {report.otherParams.map((p) => <RankingCard key={p.key} title={p.key} data={p.data} empty={t.empty} href={byParam(p.key)} />)}
+        {report.otherParams.map((p) => <RankingCard key={p.key} title={p.key} data={p.data} empty={t.empty} href={byParam(p.key)} tip={tip(p.key)} />)}
       </div>
 
       <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {rankings.map(([title, ranking]) => <RankingCard key={title} title={title} data={ranking} empty={t.empty} />)}
+        {rankings.map(([title, ranking, info]) => <RankingCard key={title} title={title} data={ranking} empty={t.empty} tip={info} />)}
       </div>
 
-      <div className="mt-8 max-h-[32rem] overflow-auto">
+      <div className={`mt-8 ${showIps ? "max-h-[32rem] overflow-auto" : ""}`}>
         {showIps ? (
-          <RankingCard title={t.ips} data={report.ips} empty={t.empty} href={(label) => link({ ...filter, ip: label })} />
+          <RankingCard title={t.ips} tip={tip("ips", t.ips)} data={report.ips} empty={t.empty} href={(label) => link({ ...filter, ip: label })} />
         ) : (
           <section className={card}>
-            <h2 className="text-2xl font-bold">{t.ips}</h2>
+            <h2 className="text-2xl font-bold">{t.ips}<InfoTip tip={tip("ips", t.ips)} /></h2>
             <p className="mt-3 text-muted">{t.ipsHidden}</p>
           </section>
         )}

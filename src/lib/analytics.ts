@@ -1,6 +1,6 @@
 // Server-only, cookieless statistics.
 import { createHash } from "node:crypto";
-import { normalizePath, parseParams } from "@/lib/address";
+import { isHostingRobot, normalizePath, parseParams } from "@/lib/address";
 import { db, isDatabaseConfigured } from "@/lib/db";
 import { clientIp } from "@/lib/rate-limit";
 
@@ -41,6 +41,7 @@ export async function recordEvent(headers: Headers, type: EventType, data: Event
   const path = normalizePath(clean(data.path, 300));
   if (path === "/dashboard" || path.startsWith("/dashboard/")) return;
   const params = parseParams(clean(data.query, 3000));
+  if (isHostingRobot(clientIp(headers), params)) return;
   try {
     await db(
       `INSERT INTO events (day, created_at, type, path, lang, referrer, source, medium, campaign, device, browser, visitor, slug, params, ip)
