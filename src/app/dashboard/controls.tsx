@@ -2,16 +2,6 @@
 import { useEffect, useState } from "react";
 import { localeCookie, type Locale } from "@/i18n/config";
 
-export function CopyButton({ value, label, done }: { value: string; label: string; done: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <button type="button" className="cursor-pointer underline underline-offset-4 hover:text-brand"
-      onClick={() => navigator.clipboard.writeText(value).then(() => setCopied(true))}>
-      {copied ? done : label}
-    </button>
-  );
-}
-
 export function DeleteButton({ label, question }: { label: string; question: string }) {
   return (
     <button type="submit" className="cursor-pointer text-brand underline underline-offset-4"

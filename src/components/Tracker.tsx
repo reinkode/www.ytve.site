@@ -9,7 +9,6 @@ export default function Tracker({ locale }: { locale: Locale }) {
 
   useEffect(() => {
     if (isOwner()) return;
-    const query = new URLSearchParams(window.location.search);
     let referrer = "";
     try {
       const host = new URL(document.referrer).hostname.replace(/^www\./, "");
@@ -19,12 +18,10 @@ export default function Tracker({ locale }: { locale: Locale }) {
     }
     send({
       type: "view",
-      path: pathname,
+      path: window.location.pathname,
+      query: window.location.search,
       lang: locale,
       referrer,
-      source: query.get("utm_source"),
-      medium: query.get("utm_medium"),
-      campaign: query.get("utm_campaign"),
     });
   }, [pathname, locale]);
 
@@ -42,6 +39,12 @@ export default function Tracker({ locale }: { locale: Locale }) {
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
   }, [locale]);
+
+  // Addresses such as /videos show the home page scrolled to that section.
+  useEffect(() => {
+    const section = window.location.pathname.split("/").filter(Boolean).at(-1);
+    if (section) document.getElementById(section)?.scrollIntoView();
+  }, [pathname]);
 
   return null;
 }

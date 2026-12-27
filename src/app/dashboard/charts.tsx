@@ -30,7 +30,7 @@ export function DailyChart({ data, unit }: { data: { day: string; views: number 
   );
 }
 
-export function RankingCard({ title, data, empty }: { title: string; data: Ranking; empty: string }) {
+export function RankingCard({ title, data, empty, href }: { title: string; data: Ranking; empty: string; href?: (label: string) => string }) {
   const max = Math.max(1, ...data.map((d) => d.value));
   return (
     <section className="rounded-lg border border-navy/10 bg-white p-5">
@@ -40,7 +40,11 @@ export function RankingCard({ title, data, empty }: { title: string; data: Ranki
         {data.map((d) => (
           <li key={d.label}>
             <div className="flex justify-between gap-3">
-              <span className="truncate" title={d.label}>{d.label}</span>
+              {href ? (
+                <a href={href(d.label)} className="truncate underline underline-offset-4 hover:text-brand" title={d.label}>{d.label}</a>
+              ) : (
+                <span className="truncate" title={d.label}>{d.label}</span>
+              )}
               <span className="tabular-nums">{d.value.toLocaleString("en")}</span>
             </div>
             <div className="mt-1 h-2 rounded-r bg-brand" style={{ width: `${(d.value / max) * 100}%` }} />

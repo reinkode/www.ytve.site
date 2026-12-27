@@ -1,10 +1,30 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+import { site } from "@/content/site";
 import { isLocale, localeCookie, matchLocale } from "@/i18n/config";
+import { normalizePath } from "@/lib/address";
+import { recordEvent } from "@/lib/analytics";
+
+const outbound: Record<string, string> = { "/youtube": site.channel, "/subscribe": site.subscribe };
+const sections = ["/method", "/videos", "/services", "/about"];
 
 /** Sends URLs without a language prefix to the visitor's language. */
-export function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-  if (isLocale(pathname.split("/")[1])) return;
+export function proxy(request: NextRequest, event: NextFetchEvent) {
+  const { pathname, search } = request.nextUrl;
+  const path = normalizePath(pathname);
+
+  // These leave the site, so the visit has to be counted here.
+  if (outbound[path]) {
+    event.waitUntil(recordEvent(request.headers, "view", { path, query: search }));
+    return NextResponse.redirect(outbound[path], 307);
+  }
+
+  const first = pathname.split("/")[1];
+  if (isLocale(first)) {
+    if (!sections.includes(path)) return;
+    const url = request.nextUrl.clone();
+    url.pathname = `/${first}/`;
+    return NextResponse.rewrite(url);
+  }
 
   const saved = request.cookies.get(localeCookie)?.value;
   const locale = isLocale(saved) ? saved : matchLocale(request.headers.get("accept-language"));
@@ -19,6 +39,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Skip Next.js internals, the API, short links, the dashboard and files with an extension.
-  matcher: ["/((?!_next/|api/|go/|dashboard|.*\\..*).*)"],
+  // Skip Next.js internals, the API, the dashboard and files with an extension.
+  matcher: ["/((?!_next/|api/|dashboard|.*\\..*).*)"],
 };

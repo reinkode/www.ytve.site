@@ -1,12 +1,13 @@
 // Server-only, cookieless statistics. No IP address is ever stored.
 import { createHash } from "node:crypto";
+import { normalizePath, parseParams } from "@/lib/address";
 import { db, isDatabaseConfigured } from "@/lib/db";
 import { clientIp } from "@/lib/rate-limit";
 
-export const eventTypes = ["view", "click", "subscribe", "youtube", "video", "lead"] as const;
+export const eventTypes = ["view", "subscribe", "youtube", "video", "lead"] as const;
 export type EventType = (typeof eventTypes)[number];
 
-type EventData = Partial<Record<"path" | "lang" | "referrer" | "source" | "medium" | "campaign" | "slug", unknown>>;
+type EventData = Partial<Record<"path" | "lang" | "referrer" | "query", unknown>>;
 
 export const clean = (value: unknown, max = 100) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
@@ -36,12 +37,13 @@ export async function recordEvent(headers: Headers, type: EventType, data: Event
   // Changes every day, so a visitor cannot be followed over time.
   const secret = process.env.DATABASE_URL ?? "local";
   const visitor = createHash("sha256").update(`${day}|${clientIp(headers)}|${ua}|${secret}`).digest("hex").slice(0, 16);
+  const params = parseParams(clean(data.query, 3000));
   try {
     await db(
-      `INSERT INTO events (day, created_at, type, path, lang, referrer, source, medium, campaign, device, browser, visitor, slug)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [day, now, type, clean(data.path, 200), clean(data.lang, 5), clean(data.referrer), clean(data.source),
-        clean(data.medium), clean(data.campaign), device(ua), browser(ua), visitor, clean(data.slug, 64)],
+      `INSERT INTO events (day, created_at, type, path, lang, referrer, source, medium, campaign, device, browser, visitor, slug, params)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [day, now, type, normalizePath(clean(data.path, 300)), clean(data.lang, 5), clean(data.referrer), params.utm_source ?? "",
+        params.utm_medium ?? "", params.utm_campaign ?? "", device(ua), browser(ua), visitor, "", JSON.stringify(params)],
     );
   } catch (error) {
     console.error("Statistics error:", error instanceof Error ? error.message : error);
