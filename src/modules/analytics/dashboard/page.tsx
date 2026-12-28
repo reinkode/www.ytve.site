@@ -181,14 +181,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             {filter.path && (
               <form action={removeStatistics}>
                 <input type="hidden" name="path" value={filter.path} />
-                <DeleteButton recount label={t.removeFiltered.replace("{path}", filter.path)} question={t.confirmRemove.replace("{path}", filter.path)} />
+                <DeleteButton locale={locale} recount label={t.removeFiltered.replace("{path}", filter.path)} question={t.confirmRemove.replace("{path}", filter.path)} />
               </form>
             )}
             {allowsGenerally(context, "purge") && (
               <form action={removeStatistics}>
                 {/* Only what is being looked at is deleted; the question says which. */}
                 <input type="hidden" name="all" value={linksPage ? "links" : withLinks ? "all" : "site"} />
-                <DeleteButton recount label={linksPage ? t.removeLinks : t.removeAll} question={linksPage ? t.confirmRemoveLinks : withLinks ? t.confirmRemoveAll : t.confirmRemoveSite} />
+                <DeleteButton locale={locale} recount label={linksPage ? t.removeLinks : t.removeAll} question={linksPage ? t.confirmRemoveLinks : withLinks ? t.confirmRemoveAll : t.confirmRemoveSite} />
               </form>
             )}
           </div>

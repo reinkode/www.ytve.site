@@ -41,7 +41,7 @@ function Members({ locale, workspace, members, people }: { locale: Locale; works
             <form action={takeMember} className="py-2">
               {hidden}
               <input type="hidden" name="username" value={m.username} />
-              <DeleteButton label={t.take} question={t.confirmTake.replace("{name}", m.username)} />
+              <DeleteButton locale={locale} label={t.take} question={t.confirmTake.replace("{name}", m.username)} />
             </form>
           </li>
         ))}
@@ -105,7 +105,7 @@ export async function WorkspacesView({ locale, error }: { locale: Locale; error?
           <Members locale={locale} workspace={workspace} members={members} people={people} />
           <form action={removeWorkspace} className="mt-4">
             <input type="hidden" name="id" value={workspace.id} />
-            <DeleteButton label={t.remove} question={t.confirm.replace("{name}", workspace.name)} />
+            <DeleteButton locale={locale} label={t.remove} question={t.confirm.replace("{name}", workspace.name)} />
           </form>
         </details>
       ))}

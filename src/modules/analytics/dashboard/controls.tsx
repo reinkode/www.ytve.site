@@ -3,6 +3,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ES, US } from "country-flag-icons/string/3x2";
 import { localeCookie, type Locale } from "../config";
+import { ConfirmDialog } from "./confirm-dialog";
+import { linksText } from "./links-text";
 
 const languages: { id: Locale; name: string; flag: string }[] = [{ id: "en", name: "English", flag: US }, { id: "es", name: "Español", flag: ES }];
 
@@ -32,15 +34,20 @@ export function LanguageChoice({ locale, label }: { locale: Locale; label: strin
   );
 }
 
-export function DeleteButton({ label, question, recount }: { label: string; question: string; recount?: boolean }) {
+export function DeleteButton({ label, question, recount, locale }: { label: string; question: string; recount?: boolean; locale: Locale }) {
+  const button = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   return (
-    <button type="submit" className="cursor-pointer text-brand underline underline-offset-4"
-      onClick={(event) => {
-        if (!window.confirm(question)) event.preventDefault();
-        else if (recount) countThisBrowser();
-      }}>
-      {label}
-    </button>
+    <>
+      <button ref={button} type="button" className="cursor-pointer text-brand underline underline-offset-4" onClick={() => dialog.current?.showModal()}>{label}</button>
+      <ConfirmDialog ref={dialog} icon="trash" question={question} cancel={linksText[locale].cancel}>
+        <button type="button" className="btn btn-brand cursor-pointer" onClick={() => {
+          if (recount) countThisBrowser();
+          dialog.current?.close();
+          button.current?.form?.requestSubmit();
+        }}>{label}</button>
+      </ConfirmDialog>
+    </>
   );
 }
 

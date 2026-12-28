@@ -10,6 +10,7 @@ import { targetUrl, utmFields } from "../shared/link-url";
 import type { Health } from "../server/check";
 import type { Shortlink } from "../server/shortlinks";
 import { removeLink, resetLink, saveLink, toggleLink } from "./actions";
+import { ConfirmDialog } from "./confirm-dialog";
 import { Icon, SiteIcon, type Glyph } from "./icons";
 import { linksText } from "./links-text";
 import { CopyButton, QrButton } from "./qr";
@@ -326,24 +327,23 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel }: {
 }
 
 /** A form that asks in a popup before it is sent. */
-function Confirm({ action: run, fields, trigger, question, confirm, cancel, title, className, onConfirm }: {
+function Confirm({ action: run, fields, trigger, question, confirm, cancel, title, className, onConfirm, icon }: {
+  icon: Glyph;
   action: (form: FormData) => Promise<void>; fields: Record<string, string>; trigger: ReactNode; question: string; confirm: string; cancel: string; title: string; className: string; onConfirm?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <>
       <button type="button" title={title} className={className} onClick={() => dialog.current?.showModal()}>{trigger}</button>
-      <dialog ref={dialog} className="rise m-auto w-[min(26rem,90vw)] rounded-2xl p-6 text-left shadow-2xl backdrop:bg-navy/60">
-        <p className="text-base">{question}</p>
+      <ConfirmDialog ref={dialog} icon={icon} question={question} cancel={cancel}>
         <form action={run} onSubmit={() => {
           onConfirm?.();
           dialog.current?.close();
-        }} className="mt-4 flex justify-end gap-4">
+        }}>
           {Object.entries(fields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
-          <button type="button" autoFocus className={action} onClick={() => dialog.current?.close()}>{cancel}</button>
           <button type="submit" className="btn btn-brand cursor-pointer">{confirm}</button>
         </form>
-      </dialog>
+      </ConfirmDialog>
     </>
   );
 }
@@ -481,7 +481,7 @@ export function LinkList({ locale, links, base, open, selected, canEdit }: { loc
                 <p className="text-sm text-muted">{t.clicks}</p>
                 {canEdit && <div className="mt-2 flex flex-col items-end gap-2 text-sm">
                   {link.enabled ? (
-                    <Confirm action={toggleLink} fields={{ slug: link.slug, enabled: "0" }} title={t.help.pause} className={tool} trigger={<Label icon="pause">{t.pause}</Label>}
+                    <Confirm icon="pause" action={toggleLink} fields={{ slug: link.slug, enabled: "0" }} title={t.help.pause} className={tool} trigger={<Label icon="pause">{t.pause}</Label>}
                       question={t.confirmPause.replace("{slug}", link.slug)} confirm={t.pause} cancel={t.cancel} />
                   ) : (
                     <form action={toggleLink}>
@@ -490,9 +490,9 @@ export function LinkList({ locale, links, base, open, selected, canEdit }: { loc
                       <button type="submit" title={t.help.resume} className={tool}><Label icon="start" move="group-hover/act:translate-x-0.5">{t.resume}</Label></button>
                     </form>
                   )}
-                  <Confirm action={resetLink} onConfirm={countThisBrowser} fields={{ slug: link.slug }} title={t.help.reset} className={tool} trigger={<Label icon="refresh" move="group-hover/act:rotate-180">{t.reset}</Label>}
+                  <Confirm icon="refresh" action={resetLink} onConfirm={countThisBrowser} fields={{ slug: link.slug }} title={t.help.reset} className={tool} trigger={<Label icon="refresh" move="group-hover/act:rotate-180">{t.reset}</Label>}
                     question={t.confirmReset.replace("{slug}", link.slug)} confirm={t.reset} cancel={t.cancel} />
-                  <Confirm action={removeLink} fields={{ slug: link.slug }} title={t.help.remove} className={`${tool} text-brand`} trigger={<Label icon="trash" move="group-hover/act:-rotate-12">{t.remove}</Label>}
+                  <Confirm icon="trash" action={removeLink} fields={{ slug: link.slug }} title={t.help.remove} className={`${tool} text-brand`} trigger={<Label icon="trash" move="group-hover/act:-rotate-12">{t.remove}</Label>}
                     question={t.confirm.replace("{slug}", link.slug)} confirm={t.remove} cancel={t.cancel} />
                 </div>}
               </div>

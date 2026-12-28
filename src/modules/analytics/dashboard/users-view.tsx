@@ -60,7 +60,7 @@ export async function UsersView({ locale, error }: { locale: Locale; error?: str
               </form>
               <form action={removeUser} className="py-2">
                 <input type="hidden" name="username" value={user.username} />
-                <DeleteButton label={t.remove} question={t.confirm.replace("{name}", user.username)} />
+                <DeleteButton locale={locale} label={t.remove} question={t.confirm.replace("{name}", user.username)} />
               </form>
             </li>
           ))}

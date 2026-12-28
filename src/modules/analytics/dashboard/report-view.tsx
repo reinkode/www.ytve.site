@@ -173,7 +173,7 @@ export function ReportView({ locale, report, locations, showIps, showBots, eye, 
                   {canDelete && <td className="text-right">
                     <form action={removeStatistics}>
                       <input type="hidden" name="path" value={a.path} />
-                      <DeleteButton recount label={t.remove} question={t.confirmRemove.replace("{path}", a.path)} />
+                      <DeleteButton locale={locale} recount label={t.remove} question={t.confirmRemove.replace("{path}", a.path)} />
                     </form>
                   </td>}
                 </tr>
