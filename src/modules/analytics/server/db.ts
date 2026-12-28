@@ -57,6 +57,11 @@ async function connect(): Promise<Query> {
   await query("ALTER TABLE access ADD COLUMN username VARCHAR(40) NOT NULL DEFAULT ''").catch(() => {});
   await query("ALTER TABLE shortlinks ADD COLUMN workspace VARCHAR(40) NOT NULL DEFAULT ''").catch(() => {});
   await query("ALTER TABLE events ADD COLUMN browser_lang VARCHAR(12) NOT NULL DEFAULT ''").catch(() => {});
+  // Conversions reported from other websites are joined to their click by an identifier.
+  for (const column of ["clid VARCHAR(32)", "goal VARCHAR(40)", "value VARCHAR(16)", "ref VARCHAR(64)"])
+    await query(`ALTER TABLE events ADD COLUMN ${column} NOT NULL DEFAULT ''`).catch(() => {});
+  await query("CREATE INDEX events_clid ON events (clid)").catch(() => {});
+  await query("ALTER TABLE shortlinks ADD COLUMN track INT NOT NULL DEFAULT 0").catch(() => {});
   for (const column of ["folder VARCHAR(80)", "tags VARCHAR(300)", "params VARCHAR(1000)"])
     await query(`ALTER TABLE shortlinks ADD COLUMN ${column} NOT NULL DEFAULT ''`).catch(() => {});
   return query;

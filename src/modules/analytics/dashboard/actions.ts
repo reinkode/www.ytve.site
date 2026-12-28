@@ -98,6 +98,7 @@ export async function saveLink(form: FormData) {
       max_clicks: Math.min(Math.max(0, Math.floor(Number(field("max_clicks")) || 0)), 1_000_000_000),
       status: redirectTypes.find((value) => value === status) ?? 302,
       enabled: form.get("enabled") ? 1 : 0,
+      track: form.get("track") ? 1 : 0,
       created_at: old?.created_at ?? new Date().toISOString(),
     },
     Boolean(old),

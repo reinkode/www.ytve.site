@@ -65,5 +65,8 @@ Access: the owner signs in with `DASHBOARD_PASSWORD` and can create users under 
 10. Say in the privacy page what is stored: page, referrer, address parameters, device, browser,
     language, IP address and its country and city.
 
+Conversions on other websites (`shared/conversion.ts`): add `src/app/api/conversion/route.ts` (`GET, POST` from
+`api/conversion`) and `src/app/api/conversion/script/route.ts` (`GET` from `api/conversion-script`).
+
 A form that should count as a conversion calls `recordEvent(headers, "lead", …)` from
 `server/analytics` after saving.

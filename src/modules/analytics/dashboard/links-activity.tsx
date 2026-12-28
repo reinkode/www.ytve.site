@@ -9,7 +9,7 @@ import { linksText } from "./links-text";
 import { Hint } from "./links-ui";
 
 export type StreamRow = { slug: string; at: string; robot: string; country: string; flag: string; referrer: string; utm: string; browser: string; device: string; ip: string };
-export type ConversionRow = { slug: string; at: string; type: string; country: string; flag: string; utm: string };
+export type ConversionRow = { slug: string; at: string; type: string; country: string; flag: string; utm: string; goal: string; value: string };
 
 const card = "relative mt-4 rounded-2xl border border-navy/10 bg-white p-5 shadow-sm";
 const control = "rounded-md border-2 border-navy/20 bg-white px-3 py-2 text-base";
@@ -100,6 +100,12 @@ export function ClickStream({ locale, rows, showIps, showBots, actions }: { loca
 export function Conversions({ locale, rows, visitors, converted }: { locale: Locale; rows: ConversionRow[]; visitors: number; converted: number }) {
   const t = linksText[locale];
   const names = t.goals as Record<string, string>;
+  // Money reported by other websites, added up by currency.
+  const totals = new Map<string, number>();
+  for (const row of rows) {
+    const [amount, currency = ""] = row.value.split(" ");
+    if (amount) totals.set(currency, (totals.get(currency) ?? 0) + Number(amount));
+  }
   return (
     <section className={card}>
       <h3 className="text-2xl font-bold">{t.conversions}<Hint text={t.help.conversions} /></h3>
@@ -107,6 +113,9 @@ export function Conversions({ locale, rows, visitors, converted }: { locale: Loc
       <div className="relative mt-3 flex flex-wrap gap-3">
         {Object.entries(names).map(([type, name]) => (
           <p key={type} className="rise rounded-xl bg-mist px-4 py-2"><span className="block text-2xl font-semibold">{rows.filter((r) => r.type === type).length}</span>{name}</p>
+        ))}
+        {[...totals].map(([currency, total]) => (
+          <p key={currency} className="rise rounded-xl bg-mist px-4 py-2"><span className="block text-2xl font-semibold">{total.toLocaleString("en", { maximumFractionDigits: 2 })} {currency}</span>{t.earned}</p>
         ))}
         <p className="rise rounded-xl bg-mist px-4 py-2">
           <span className="block text-2xl font-semibold">{visitors ? ((converted / visitors) * 100).toFixed(1) : "0.0"}%</span>{t.rate}<Hint text={t.help.rate} />
@@ -128,7 +137,7 @@ export function Conversions({ locale, rows, visitors, converted }: { locale: Loc
               {rows.slice(0, 50).map((r, index) => (
                 <tr key={`${r.at}-${index}`} className="border-t border-navy/10">
                   <td className="py-2 pr-3 font-semibold">/{r.slug}</td>
-                  <td className="pr-3">{names[r.type]}</td>
+                  <td className="pr-3">{r.type === "external" ? `${r.goal}${r.value && ` · ${r.value}`} (${names.external})` : names[r.type]}</td>
                   <td className="pr-3 whitespace-nowrap"><LocalTime value={r.at} /></td>
                   <td className="pr-3"><Country country={r.country} flag={r.flag} /></td>
                   <td className="pr-3">{r.utm || "—"}</td>

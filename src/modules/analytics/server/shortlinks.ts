@@ -11,6 +11,8 @@ export type Shortlink = Record<"slug" | "title" | "destination" | "ios" | "andro
   max_clicks: number;
   status: number;
   enabled: number;
+  /** Adds a click identifier to the destination, to receive its conversions. */
+  track: number;
 };
 
 
@@ -39,7 +41,7 @@ export async function findShortlink(slug: string) {
   return row ? parse(row) : undefined;
 }
 
-const columns = ["slug", "title", "destination", "ios", "android", "fallback", ...utmFields, "expires", "max_clicks", "status", "enabled", "created_at", "folder", "tags", "params", "workspace"] as const;
+const columns = ["slug", "title", "destination", "ios", "android", "fallback", ...utmFields, "expires", "max_clicks", "status", "enabled", "created_at", "folder", "tags", "params", "workspace", "track"] as const;
 
 export async function saveShortlink(link: Shortlink, exists: boolean) {
   if (exists) {
@@ -54,7 +56,7 @@ export const setShortlinkEnabled = (slug: string, enabled: boolean) => db("UPDAT
 
 /** Deletes the counted clicks of one link; the link itself stays. */
 export async function resetShortlink(slug: string) {
-  await db("DELETE FROM events WHERE type = 'click' AND slug = ?", [slug]);
+  await db("DELETE FROM events WHERE type IN ('click', 'external') AND slug = ?", [slug]);
   await db("DELETE FROM robots WHERE path IN (?, ?)", [`/${slug}`, `/${slug}/`]);
 }
 

@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
       // Several visits in a row make one notice a second.
       const stop = listen(({ type, path }) => {
         // A workspace hears about its own pages, and about clicks, which may be on its links.
-        if (pages && type !== "click" && !inPaths(pages, path)) return;
+        if (pages && type !== "click" && type !== "external" && !inPaths(pages, path)) return;
         waiting ??= setTimeout(() => {
           waiting = undefined;
           write("data: new\n\n");

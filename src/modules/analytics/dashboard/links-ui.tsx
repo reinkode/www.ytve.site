@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { siteHost, siteUrl } from "../config";
+import { snippets } from "../shared/conversion";
 import type { Locale } from "../config";
 import { targetUrl, utmFields } from "../shared/link-url";
 import type { Health } from "../server/check";
@@ -78,7 +79,7 @@ export function AutoRefresh() {
   return null;
 }
 
-const sections = ["basic", "params", "mobile", "expiry", "http"] as const;
+const sections = ["basic", "params", "mobile", "expiry", "http", "tracking"] as const;
 
 /** Short names proposed from the title or the destination. */
 function suggestions(title: string, destination: string) {
@@ -111,6 +112,7 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel }: {
   };
   // The row of parameters to put the cursor on once it is drawn.
   const focusRow = useRef<[number, number] | null>(null);
+  const [track, setTrack] = useState(Boolean(from?.track));
   const [enabled, setEnabled] = useState(from ? Boolean(from.enabled) : true);
   const [rows, setRows] = useState<[string, string][]>(() => [...new URLSearchParams(from?.params ?? "")]);
   const [sample, setSample] = useState("");
@@ -303,6 +305,29 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel }: {
         <Field id="link-status" label={t.status} hint={t.help.status}>
           <select {...bind("status")}>{[302, 301, 307].map((s) => <option key={s} value={s}>{s} · {(t.types as Record<string, string>)[s]}</option>)}</select>
         </Field>
+      </div>
+
+      <div className={panel("tracking")}>
+        <div className="relative md:col-span-2">
+          <label><input type="checkbox" name="track" checked={track} onChange={(event) => setTrack(event.target.checked)} className="mr-2" />{t.track}</label>
+          <Hint text={t.help.track} />
+        </div>
+        {track && (
+          <div className="rise grid min-w-0 gap-3 md:col-span-2">
+            <p className="text-sm text-muted">{t.trackIntro}</p>
+            {(Object.keys(snippets) as (keyof typeof snippets)[]).map((name) => (
+              <div key={name} className="min-w-0">
+                <p className="text-sm font-semibold">{t.snippets[name][0]}</p>
+                <p className="text-sm text-muted">{t.snippets[name][1]}</p>
+                <div className="mt-1 flex items-start gap-2">
+                  <code className="min-w-0 flex-1 break-all rounded-md bg-mist p-2 text-xs">{snippets[name]}</code>
+                  <span className="shrink-0 text-sm"><CopyButton value={snippets[name]} label={<><Icon name="copy" /><span className="sr-only">{t.copy}</span></>} done={<><Icon name="check" className="size-4 text-[#006300]" /><span className="sr-only">{t.copied}</span></>} /></span>
+                </div>
+              </div>
+            ))}
+            <p className="text-sm text-muted">{t.trackNote}</p>
+          </div>
+        )}
       </div>
 
       <div className="rise rounded-xl bg-mist p-3 md:col-span-2">

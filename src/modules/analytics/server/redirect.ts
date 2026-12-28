@@ -1,4 +1,6 @@
 // Server-only: answers a short link. Called from the website's proxy (middleware).
+import { randomBytes } from "node:crypto";
+import { clidParam } from "../shared/conversion";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { siteUrl } from "../config";
 import { recordEvent } from "./analytics";
@@ -27,7 +29,15 @@ export async function shortlinkRedirect(request: NextRequest, event: NextFetchEv
         } catch {
           // No referrer.
         }
-        event.waitUntil(recordEvent(request.headers, "click", { path: `/${slug}`, slug, referrer, query }));
+        // Only counted clicks carry an identifier; the address recorded is the one without it.
+        let clid = "";
+        if (link.track) {
+          clid = randomBytes(16).toString("hex");
+          const tracked = new URL(target);
+          tracked.searchParams.set(clidParam, clid);
+          target = tracked.toString();
+        }
+        event.waitUntil(recordEvent(request.headers, "click", { path: `/${slug}`, slug, referrer, query, clid }));
       }
     }
     event.waitUntil(recordRobot(request.headers, pathname, search));

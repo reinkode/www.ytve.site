@@ -241,11 +241,11 @@ export async function deleteStatistics(what: Erase, slugs: string[]) {
   const paths = slugs.map((slug) => `/${slug}`);
   const marks = paths.map(() => "?").join(", ");
   if (what === "links") {
-    await db("DELETE FROM events WHERE type = 'click'");
+    await db("DELETE FROM events WHERE type IN ('click', 'external')");
     if (paths.length) await db(`DELETE FROM robots WHERE path IN (${marks})`, paths);
     return;
   }
-  await db("DELETE FROM events WHERE type <> 'click'");
+  await db("DELETE FROM events WHERE type NOT IN ('click', 'external')");
   await db(paths.length ? `DELETE FROM robots WHERE path NOT IN (${marks})` : "DELETE FROM robots", paths);
 }
 
@@ -273,15 +273,20 @@ export async function getLinkReport(range: Range, local: Local, slugs: string[],
   ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 500);
 
   // A conversion is a goal reached on this site by someone who clicked a link earlier that day.
-  const goals = localRows(await db(`SELECT * FROM events WHERE type IN ('lead', 'subscribe', 'video') AND day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, span(range.from, range.to)), range.from, range.to, local)
+  const goals = localRows(await db(`SELECT * FROM events WHERE type IN ('lead', 'subscribe', 'video', 'external') AND day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, span(range.from, range.to)), range.from, range.to, local)
     .filter((row) => !isRobot(row) && recent(row));
   const converters = new Set<unknown>();
+  const clicked = new Set(chosen.map((row) => row.visitor));
   const conversions = goals.flatMap((goal) => {
-    // Clicks are newest first, so this is the last one before the goal.
-    const click = rows.find((row) => row.visitor === goal.visitor && String(row.created_at) <= String(goal.created_at));
+    // One reported from another website names its click; one on this website is matched to the
+    // visitor's last click before it (clicks are newest first).
+    const external = goal.type === "external";
+    const click = external ? (slugs.includes(String(goal.slug)) ? goal : undefined)
+      : rows.find((row) => row.visitor === goal.visitor && String(row.created_at) <= String(goal.created_at));
     if (!click || !wantedClick(click)) return [];
-    converters.add(goal.visitor);
-    return [{ slug: String(click.slug), at: String(goal.created_at), type: String(goal.type), ip: String(goal.ip ?? ""), utm: utmOf(click) }];
+    // The rate is about the people who clicked in this period.
+    if (clicked.has(goal.visitor)) converters.add(goal.visitor);
+    return [{ slug: String(click.slug), at: String(goal.created_at), type: String(goal.type), ip: String(goal.ip ?? ""), utm: utmOf(click), goal: String(goal.goal ?? ""), value: String(goal.value ?? "") }];
   });
 
   return {
