@@ -120,6 +120,17 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel }: {
   const accepted = useRef(false);
   const warning = useRef<HTMLDialogElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  // A saved alias is asked about as soon as its × is pressed; saving does not ask about it again.
+  const [removing, setRemoving] = useState({ index: 0, name: "" });
+  const [removed, setRemoved] = useState<string[]>([]);
+  const removal = useRef<HTMLDialogElement>(null);
+  const dropAlias = (index: number) => setAliases((list) => list.filter((_, i) => i !== index));
+  const askToDrop = (index: number) => {
+    const name = aliases[index].trim().toLowerCase();
+    if (!editing || !aliasesOf(editing).includes(name)) return dropAlias(index);
+    setRemoving({ index, name });
+    removal.current?.showModal();
+  };
   const addAlias = () => setAliases((list) => (list.length < maxAliases ? [...list, ""] : list));
   const goOn = (keep: boolean) => {
     if (keep) flushSync(() => setAliases((list) => [...list.filter((alias) => alias.trim()), ...lost]));
@@ -183,7 +194,7 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel }: {
         }
         if (!editing) return;
         const kept = [values.slug.trim() || editing.slug, ...aliases].map((name) => name.trim().toLowerCase());
-        const gone = [editing.slug, ...aliasesOf(editing)].filter((name) => !kept.includes(name));
+        const gone = [editing.slug, ...aliasesOf(editing)].filter((name) => !kept.includes(name) && !removed.includes(name));
         if (!gone.length) return;
         event.preventDefault();
         setLost(gone);
@@ -225,7 +236,7 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel }: {
                   event.preventDefault();
                   if (alias.trim()) addAlias();
                 }} />
-              <button type="button" title={t.removeAlias} aria-label={t.removeAlias} className="cursor-pointer px-3 text-xl text-muted hover:text-brand" onClick={() => setAliases((list) => list.filter((_, i) => i !== index))}>×</button>
+              <button type="button" title={t.removeAlias} aria-label={t.removeAlias} className="cursor-pointer px-3 text-xl text-muted hover:text-brand" onClick={() => askToDrop(index)}>×</button>
             </span>
           ))}
           <span className="mt-2 flex flex-wrap items-center gap-2">
@@ -392,6 +403,15 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel }: {
         <button type="submit" title="Ctrl+S" className="btn btn-brand cursor-pointer">{t.save} <kbd className="ml-1 font-sans text-xs opacity-80">Ctrl+S</kbd></button>
         {(editing || template) && <a href={cancel} className={action}>{t.cancel}</a>}
       </div>
+      {editing && (
+        <ConfirmDialog ref={removal} icon="trash" question={t.confirmRemoveAlias.replace("{address}", `/${removing.name}`)} cancel={t.cancel}>
+          <button type="button" className="btn btn-brand cursor-pointer" onClick={() => {
+            setRemoved((list) => [...list, removing.name]);
+            dropAlias(removing.index);
+            removal.current?.close();
+          }}>{t.removeAlias}</button>
+        </ConfirmDialog>
+      )}
       {editing && (
         <ConfirmDialog ref={warning} icon="edit" question={t.confirmRename.replace("{addresses}", lost.map((name) => `/${name}`).join(", "))} cancel={t.cancel}>
           <button type="button" className="cursor-pointer rounded-md border-2 border-brand px-4 py-2 font-semibold text-brand hover:bg-brand/10" onClick={() => goOn(false)}>{t.changeAnyway}</button>
