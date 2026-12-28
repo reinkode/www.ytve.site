@@ -221,6 +221,20 @@ function Toggle({ cookie, on, label, children }: { cookie: string; on: boolean; 
   );
 }
 
+/** Whether short link clicks join the page views of the general statistics. Off unless chosen. */
+export function LinksSwitch({ on, label, hint }: { on: boolean; label: string; hint: string }) {
+  return (
+    <button type="button" aria-pressed={on} title={hint}
+      className="flex cursor-pointer items-center gap-2 rounded-md border-2 border-navy/30 px-2 py-1 text-sm font-semibold aria-pressed:border-navy aria-pressed:bg-navy aria-pressed:text-white"
+      onClick={() => {
+        document.cookie = `with_links=${on ? "" : "1"}; path=/dashboard; max-age=${on ? 0 : 31536000}; samesite=strict`;
+        window.location.reload();
+      }}>
+      <span aria-hidden="true">{on ? "✓" : "+"}</span>{label}
+    </button>
+  );
+}
+
 export function EyeButton({ shown, label }: { shown: boolean; label: string }) {
   return (
     <Toggle cookie="show_ip" on={shown} label={label}>

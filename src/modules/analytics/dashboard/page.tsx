@@ -1,31 +1,25 @@
 import { isPasswordConfigured } from "../server/auth";
-import { allows, allowsGenerally, currentContext } from "../server/context";
+import { allows, allowsGenerally, contextLinks, currentContext } from "../server/context";
 import { cookies, headers } from "next/headers";
 import { listAccess, outcomes, recordAccess } from "../server/access";
 import { normalizePath } from "../server/address";
 import { isDatabaseConfigured } from "../server/db";
-import { withFlags } from "../server/language";
 import { dayIn, validZone, ZONE_COOKIE } from "../shared/time";
 import { PERIOD_COOKIE, periodDays, periodOf } from "../shared/period";
 import { getReport, lastDays, type Filter } from "../server/report";
 import { login, logout, removeStatistics } from "./actions";
-import { InfoTip, RankingCard, Stat, type Tip } from "./charts";
-import { DeleteButton, EyeButton, KeepSignedIn, LanguageButton, LanguageChoice, LocalTime, LocalZone, Menu, OwnVisits, RememberPeriod, RobotButton, WorkspaceSwitch } from "./controls";
+import { DeleteButton, EyeButton, KeepSignedIn, LanguageButton, LanguageChoice, LinksSwitch, LocalTime, LocalZone, Menu, OwnVisits, RememberPeriod, RobotButton, WorkspaceSwitch } from "./controls";
 import { LivePanel } from "./live";
-import { Icon, ValueIcon, type Glyph } from "./icons";
+import { Icon, type Glyph } from "./icons";
 import { locate } from "../server/geo";
-import { Globe } from "./globe";
-import { globeText } from "./globe-text";
-import { headings, infoFor } from "./info";
+import { ReportView, RobotLog } from "./report-view";
 import { linksText } from "./links-text";
-import { Hint } from "./links-ui";
 import { LinksView } from "./links-view";
 import { getLocale } from "./locale";
 import { text } from "./text";
 import { ProfileView } from "./profile-view";
 import { usersText } from "./users-text";
 import { UsersView } from "./users-view";
-import { TrendChart } from "./visuals";
 import { workspacesText } from "./workspaces-text";
 import { MembersView, WorkspacesView } from "./workspaces-view";
 
@@ -105,14 +99,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const showIps = canSeeIps && (await cookies()).get("show_ip")?.value === "1";
   const showBots = (await cookies()).get("show_bots")?.value === "1";
   const mask = (value: string) => (!value ? "–" : showIps ? value : "••••••");
-  const report = await getReport(range, local, filter, workspace?.paths).catch((e) => {
+  // Short links are left out of the general statistics unless asked for.
+  const withLinks = (await cookies()).get("with_links")?.value === "1";
+  const slugs = (await contextLinks(context)).map((l) => l.slug);
+  const report = await getReport(range, local, filter, workspace?.paths, { site: true, include: withLinks ? slugs : [], links: slugs }).catch((e) => {
     console.error("Dashboard error:", e instanceof Error ? e.message : e);
     return null;
   });
   if (!report) return <main className="container-page py-16"><p role="alert">{t.databaseError}</p></main>;
-  const { totals } = report;
   const locations = await locate(locale, report.hits);
-  const number = (n: number) => n.toLocaleString("en");
   const link = (next: Filter, when = period) => {
     const query = new URLSearchParams(when);
     for (const [key, val] of Object.entries(next)) if (val) query.set(key, val);
@@ -121,53 +116,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const filterQuery = new URLSearchParams(Object.entries(filter).filter((entry): entry is [string, string] => Boolean(entry[1])));
   const hidden = (values: Record<string, string>) => Object.entries(values).map(([name, val]) => <input key={name} type="hidden" name={name} value={val} />);
   const liveHref = `/dashboard/?${new URLSearchParams([["live", "1"], ...filterQuery])}`;
-  const byParam = (key: string) => (label: string) => link({ ...filter, param: key, value: label });
-  const tip = (key: string, title = key): Tip => ({ title, rows: infoFor(locale, key).map((value, i) => [headings[locale][i], value]) });
-  const percent = (part: number, whole: number) => (whole ? `${((part / whole) * 100).toFixed(1)}%` : "–");
-  const allVisits = totals.views + report.robots.views;
-  const rankings = [
-    [t.sources, report.sources, tip("sources", t.sources), "source"], [t.referrers, report.referrers, tip("referrers", t.referrers), "source"], [t.leadSources, report.leadSources, tip("leadSources", t.leadSources), "source"],
-    [t.devices, report.devices, tip("devices", t.devices), "device"], [t.browsers, report.browsers, tip("browsers", t.browsers), "browser"], [t.languages, withFlags(report.languages, locale), tip("languages", t.languages), "language"],
-    [t.pageLanguages, withFlags(report.pageLanguages, locale), tip("pageLanguages", t.pageLanguages), "language"],
-  ] as const;
   const activeFilter = [filter.path, filter.param && `${filter.param}=${filter.value}`, filter.ip && `IP ${mask(filter.ip)}`].filter(Boolean).join(" · ");
 
   // The same two switches, next to every heading whose figures they change.
   const eye = canSeeIps ? <EyeButton shown={showIps} label={showIps ? t.hideIps : t.showIps} /> : null;
   const bot = <RobotButton shown={showBots} label={showBots ? t.hideBots : t.showBots} />;
-  const robotHead = (
-    <div className="flex items-start justify-between gap-3">
-      <h2 className="text-2xl font-bold">{t.robotLog}<InfoTip tip={tip("robots", t.robotLog)} /></h2>
-      <span className="flex gap-2">{bot}{showBots && eye}</span>
-    </div>
-  );
-  const robotLog = !showBots ? (
-    <section className={`mt-8 ${card}`}>
-      {robotHead}
-      <p className="mt-3 text-muted">{t.robotsHidden}</p>
-    </section>
-  ) : (
-    <section className={`mt-8 ${card}`}>
-      {robotHead}
-      <p className="mt-1 text-base text-muted">{report.robots.names.map((n) => `${n.label}: ${number(n.value)}`).join(" · ") || t.empty}</p>
-      <div className="mt-3 max-h-96 overflow-auto">
-        <table className="w-full min-w-[32rem] text-left text-base">
-          <thead><tr><th className="py-2">{t.date}</th><th>{t.robot}</th><th>{t.address}</th><th>{t.ip}</th></tr></thead>
-          <tbody>
-            {report.robots.latest.map((entry, i) => (
-              <tr key={i} className="border-t border-navy/10">
-                <td className="py-2 pr-3 tabular-nums"><LocalTime value={entry.at} /></td>
-                <td className="pr-3"><span className="flex items-center gap-2"><ValueIcon kind="robot" value={entry.name} />{entry.name}</span></td>
-                <td className="break-all pr-3">{entry.path}</td>
-                <td className="break-all tabular-nums">{mask(entry.ip)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-
   const nav: [string, string, Glyph, boolean, boolean][] = [
     ["/dashboard/", linksText[locale].statsNav, "chart", !linksPage && !accessLog && !config && !profile, Boolean(context.role)],
     ["/dashboard/?view=links", linksText[locale].title, "link", linksPage && !profile, Boolean(context.role)],
@@ -217,6 +170,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             ))}
           </nav>
           <div className="flex items-center gap-2 pb-1">
+            {!linksPage && !accessLog && !config && !profile && <LinksSwitch on={withLinks} label={t.addLinks} hint={t.addLinksHint} />}
             <RobotButton shown={showBots} label={showBots ? t.hideBots : t.showBots} />
             {canSeeIps && <EyeButton shown={showIps} label={showIps ? t.hideIps : t.showIps} />}
           </div>
@@ -288,7 +242,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </>
         )
       ) : linksPage ? (
-        <LinksView zone={zone} eye={eye} bot={bot} showBots={showBots} period={chosen} context={context} locale={locale} params={query} showIps={showIps} canEdit={canEdit} />
+        <LinksView zone={zone} eye={eye} bot={bot} showBots={showBots} period={chosen} context={context} locale={locale} params={query} showIps={showIps} canSeeIps={canSeeIps} canEdit={canEdit} />
       ) : accessLog ? (
         <section className={`mt-4 ${card}`}>
           <div className="flex items-start justify-between gap-3">
@@ -342,108 +296,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       )}
 
       {stats ? (
-        <>
-
-
-      <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-        <Stat icon="eye" bots={report.robots.views} withBots={allVisits} withBotsLabel={t.withBots} label={t.views} tip={tip("views", t.views)} value={totals.views} previous={report.previous.views} previousLabel={t.vsPrevious} />
-        <Stat icon="users" bots={report.robots.agents} withBots={totals.visitors + report.robots.agents} withBotsLabel={t.withBots} label={t.uniqueAgents} tip={tip("visitors", t.uniqueAgents)} value={totals.visitors} previous={report.previous.visitors} previousLabel={t.vsPrevious} />
-        <Stat icon="server" bots={report.robots.ips} withBots={report.robots.allIps} withBotsLabel={t.withBots} label={t.uniqueIps} tip={tip("uniqueIps", t.uniqueIps)} value={totals.ips} previous={report.previous.ips} previousLabel={t.vsPrevious} />
-        <Stat icon="bell" bots={0} withBots={totals.subscribe} withBotsLabel={t.withBots} label={t.subscribe} tip={tip("subscribe", t.subscribe)} value={totals.subscribe} previous={report.previous.subscribe} previousLabel={t.vsPrevious} />
-        <Stat icon="play" bots={0} withBots={totals.video} withBotsLabel={t.withBots} label={t.video} tip={tip("video", t.video)} value={totals.video} previous={report.previous.video} previousLabel={t.vsPrevious} />
-        <Stat icon="mail" bots={0} withBots={totals.leads} withBotsLabel={t.withBots} label={t.leads} tip={tip("leads", t.leads)} value={totals.leads} previous={report.previous.leads} previousLabel={t.vsPrevious} />
-        <Stat icon="percent" bots={percent(0, report.robots.agents)} withBots={percent(totals.leads, totals.visitors + report.robots.agents)} withBotsLabel={t.withBots} label={t.conversion} tip={tip("conversion", t.conversion)} value={totals.visitors ? `${((totals.leads / totals.visitors) * 100).toFixed(1)}%` : "–"} />
-        <Stat icon="repeat" bots={percent(report.robots.agents, report.robots.views)} withBots={percent(totals.visitors + report.robots.agents, allVisits)} withBotsLabel={t.withBots} label={t.uniqueShare} tip={tip("uniqueShare", t.uniqueShare)} value={percent(totals.visitors, totals.views)} />
-        {showBots && (
-          <>
-            <Stat icon="globe" bots={report.robots.views} withBots={allVisits} withBotsLabel={t.withBots} label={t.allVisits} tip={tip("allVisits", t.allVisits)} value={allVisits} />
-            <Stat icon="person" label={t.humanShare} tip={tip("humanShare", t.humanShare)} value={percent(totals.views, allVisits)} />
-            <Stat icon="robot" label={t.robotShare} tip={tip("robotShare", t.robotShare)} value={percent(report.robots.views, allVisits)} />
-          </>
-        )}
-      </div>
-      <div className="mt-2 flex items-center justify-between gap-3 text-sm text-muted">
-        <p className="flex flex-wrap items-center gap-1"><ValueIcon kind="robot" value="" />{t.withBotsNote} /<Icon name="total" className="size-3.5" />{t.totalNote}</p>
-        {bot}
-      </div>
-      {report.truncated && <p className="mt-2 text-base text-muted">{t.truncated}</p>}
-
-      <section className={`mt-4 ${card}`}>
-        <h2 className="text-2xl font-bold">{t.daily}<InfoTip tip={tip("daily", t.daily)} /></h2>
-        <TrendChart data={report.daily} views={t.views} visitors={t.visitors} />
-        <details className="mt-3 text-base">
-          <summary className="cursor-pointer underline underline-offset-4">{t.table}</summary>
-          <table className="mt-2 w-full text-left tabular-nums">
-            <thead><tr><th>{t.day}</th><th>{t.views}</th><th>{t.visitors}</th></tr></thead>
-            <tbody>{report.daily.map((d) => <tr key={d.day} className="border-t border-navy/10"><td>{d.day}</td><td>{d.views}</td><td>{d.visitors}</td></tr>)}</tbody>
-          </table>
-        </details>
-      </section>
-
-      <Globe data={locations} t={globeText[locale]} help={<Hint text={globeText[locale].help} />} />
-
-      <section className={`mt-4 ${card}`}>
-        <h2 className="text-2xl font-bold">{t.addresses}<InfoTip tip={tip("addresses", t.addresses)} /></h2>
-        <div className="mt-3 max-h-96 overflow-auto">
-          <table className="w-full min-w-[32rem] text-left text-base tabular-nums">
-            <thead><tr><th className="py-2">{t.address}</th><th className="text-right">{t.views}</th><th className="text-right">{t.visitors}</th><th className="text-right">{t.leads}</th>{canDelete && <th className="text-right">{t.actions}</th>}</tr></thead>
-            <tbody>
-              {report.addresses.map((a) => (
-                <tr key={a.path} className="border-t border-navy/10 transition-colors hover:bg-mist">
-                  <td className="py-2 pr-3 break-all"><span className="flex items-center gap-2"><ValueIcon kind="path" value={a.path} /><a href={link({ path: a.path })} className="hover:text-brand hover:underline">{a.path}</a></span></td>
-                  <td className="text-right">{number(a.views)}</td>
-                  <td className="text-right">{number(a.visitors)}</td>
-                  <td className="text-right">{number(a.leads)}</td>
-                  {canDelete && <td className="text-right">
-                    <form action={removeStatistics}>
-                      <input type="hidden" name="path" value={a.path} />
-                      <DeleteButton recount label={t.remove} question={t.confirmRemove.replace("{path}", a.path)} />
-                    </form>
-                  </td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {report.addresses.length === 0 && <p className="mt-2 text-muted">{t.empty}</p>}
-      </section>
-
-      <h2 className="mt-8 text-3xl font-bold">{t.utm}</h2>
-      <div className="mt-3 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {report.utm.map((p) => <RankingCard key={p.key} titleKind={p.key} kind={p.key === "utm_source" ? "source" : undefined} title={p.key} data={p.data} empty={t.empty} href={byParam(p.key)} tip={tip(p.key)} />)}
-      </div>
-
-      <h2 className="mt-8 text-3xl font-bold">{t.otherParams}</h2>
-      {report.otherParams.length === 0 && <p className="mt-2 text-muted">{t.noParams}</p>}
-      <div className="mt-3 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {report.otherParams.map((p) => <RankingCard key={p.key} titleKind={p.key} title={p.key} data={p.data} empty={t.empty} href={byParam(p.key)} tip={tip(p.key)} />)}
-      </div>
-
-      <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {rankings.map(([title, ranking, info, kind]) => <RankingCard key={title} title={title} data={ranking} empty={t.empty} tip={info} kind={kind} />)}
-      </div>
-
-      {robotLog}
-
-      {canSeeIps && <div className={`mt-8 ${showIps ? "max-h-[32rem] overflow-auto" : ""}`}>
-        {showIps ? (
-          <RankingCard kind="ip" action={eye} title={t.ips} tip={tip("ips", t.ips)} data={report.ips} empty={t.empty} href={(label) => link({ ...filter, ip: label })} />
-        ) : (
-          <section className={card}>
-            <div className="flex items-start justify-between gap-3">
-              <h2 className="text-2xl font-bold">{t.ips}<InfoTip tip={tip("ips", t.ips)} /></h2>
-              {eye}
-            </div>
-            <p className="mt-3 text-muted">{t.ipsHidden}</p>
-          </section>
-        )}
-      </div>}
-
-        </>
+        <ReportView locale={locale} report={report} locations={locations} showIps={showIps} showBots={showBots} eye={eye} bot={bot} filter={filter}
+          href={link} canDelete={canDelete} note={withLinks ? t.linksCounted : undefined} />
       ) : (
         <>
           <LivePanel action={eye} key={filterQuery.toString()} query={filterQuery.toString()} showIps={showIps} t={t} />
-          {robotLog}
+          <RobotLog locale={locale} report={report} showIps={showIps} showBots={showBots} eye={eye} bot={bot} />
         </>
       )}
         </>

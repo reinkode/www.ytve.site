@@ -31,6 +31,34 @@ export type Pages = string[] | undefined;
 
 const within = (pages: Pages, row: Row) => !pages || inPaths(pages, normalizePath(String(row.path)));
 
+/** What is counted as a visit: the website's pages, clicks on some short links, or both. */
+export type Scope = {
+  site: boolean;
+  /** Short links whose clicks are counted. */
+  include: string[];
+  /** Every short link that may be looked at, so that robots opening one are not taken for robots on a page. */
+  links: string[];
+  /** Only what happened from this instant on: the live view. */
+  since?: string;
+};
+const siteOnly: Scope = { site: true, include: [], links: [] };
+
+function counts(row: Row, pages: Pages, scope: Scope) {
+  if (String(row.created_at) < (scope.since ?? "")) return false;
+  if (row.type === "view") return scope.site && within(pages, row);
+  if (row.type === "click") return scope.include.includes(String(row.slug));
+  // Goals. When only links are looked at, they count whatever page they were reached on.
+  return !scope.site || within(pages, row);
+}
+
+const isVisit = (row: Row) => row.type === "view" || row.type === "click";
+
+function countsRobot(row: Row, pages: Pages, scope: Scope) {
+  if (String(row.created_at) < (scope.since ?? "")) return false;
+  const slug = String(row.path).replace(/^\/|\/$/g, "").toLowerCase();
+  return scope.links.includes(slug) ? scope.include.includes(slug) : scope.site && within(pages, row);
+}
+
 const DAY = 86_400_000;
 const MAX_DAYS = 366;
 const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
@@ -63,23 +91,30 @@ const uniqueIps = (rows: Row[]) => new Set(rows.map((row) => String(row.ip ?? ""
 const matches = (row: Row, filter: Filter) =>
   (!filter.path || row.path === filter.path) && (!filter.ip || row.ip === filter.ip) && (!filter.param || paramsOf(row)[filter.param] === filter.value);
 
+/** Visits in each of the last 30 minutes, oldest first. */
+function perMinute(rows: Row[]) {
+  const minutes = Array<number>(30).fill(0);
+  for (const row of rows) {
+    const age = Math.max(0, Math.floor((Date.now() - Date.parse(String(row.created_at))) / 60_000));
+    if (age < 30) minutes[29 - age]++;
+  }
+  return minutes;
+}
+
 /** Activity of the last 30 minutes. */
-export async function getLive(filter: Filter = {}, pages?: Pages) {
+export async function getLive(filter: Filter = {}, pages?: Pages, scope: Scope = siteOnly) {
   const now = Date.now();
   const since = new Date(now - 30 * 60_000).toISOString();
   const stored = await db("SELECT * FROM events WHERE day >= ? AND created_at >= ? ORDER BY id DESC LIMIT 5000", [since.slice(0, 10), since]);
   const views = stored
-    .filter((row) => row.type === "view" && !isRobot(row) && within(pages, row))
+    .filter((row) => isVisit(row) && !isRobot(row) && counts(row, pages, scope))
     .map((row) => ({ ...row, path: normalizePath(String(row.path)) }) as Row)
     .filter((row) => matches(row, filter));
   const age = (row: Row) => Math.max(0, Math.floor((now - Date.parse(String(row.created_at))) / 60_000));
-  const minutes = Array<number>(30).fill(0);
-  for (const row of views) if (age(row) < 30) minutes[29 - age(row)]++;
-
   return {
     active: new Set(views.filter((row) => age(row) < 5).map((row) => row.visitor)).size,
     views: views.length,
-    minutes,
+    minutes: perMinute(views),
     latest: views.slice(0, 10).map((row) => ({
       at: String(row.created_at),
       path: String(row.path),
@@ -93,25 +128,25 @@ export async function getLive(filter: Filter = {}, pages?: Pages) {
 export type Live = Awaited<ReturnType<typeof getLive>>;
 
 /** The same totals for the period just before, so the dashboard can show the change. */
-async function previousTotals(range: Range, length: number, filter: Filter, pages: Pages, local: Local) {
+async function previousTotals(range: Range, length: number, filter: Filter, pages: Pages, local: Local, scope: Scope) {
   const start = dayOf(Date.parse(range.from) - length * DAY);
   const stored = await db(`SELECT * FROM events WHERE day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, span(start, shiftDay(range.from, -1)));
-  const rows = localRows(stored, start, shiftDay(range.from, -1), local).filter((row) => !isRobot(row) && within(pages, row)).map((row) => ({ ...row, path: normalizePath(String(row.path)) }) as Row);
-  const views = rows.filter((row) => row.type === "view" && matches(row, filter));
+  const rows = localRows(stored, start, shiftDay(range.from, -1), local).filter((row) => !isRobot(row) && counts(row, pages, scope)).map((row) => ({ ...row, path: normalizePath(String(row.path)) }) as Row);
+  const views = rows.filter((row) => isVisit(row) && matches(row, filter));
   const visitors = new Set(views.map((row) => String(row.visitor)));
-  const filtered = Boolean(filter.path || filter.param || filter.ip);
+  const filtered = !scope.site || Boolean(filter.path || filter.param || filter.ip);
   const count = (type: string) => rows.filter((row) => row.type === type && (!filtered || visitors.has(String(row.visitor)))).length;
   return { views: views.length, visitors: visitors.size, ips: uniqueIps(views), subscribe: count("subscribe"), video: count("video"), leads: count("lead") };
 }
 
-export async function getReport(range: Range, local: Local, filter: Filter = {}, pages?: Pages) {
+export async function getReport(range: Range, local: Local, filter: Filter = {}, pages?: Pages, scope: Scope = siteOnly) {
   const length = Math.round((Date.parse(range.to) - Date.parse(range.from)) / DAY) + 1;
   const dates = Array.from({ length }, (_, i) => dayOf(Date.parse(range.from) + i * DAY));
   const stored = await db(`SELECT * FROM events WHERE day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, span(range.from, range.to));
-  const rows = localRows(stored, range.from, range.to, local).filter((row) => !isRobot(row) && within(pages, row)).map((row) => ({ ...row, path: normalizePath(String(row.path)) }) as Row);
-  const allViews = rows.filter((row) => row.type === "view");
+  const rows = localRows(stored, range.from, range.to, local).filter((row) => !isRobot(row) && counts(row, pages, scope)).map((row) => ({ ...row, path: normalizePath(String(row.path)) }) as Row);
+  const allViews = rows.filter(isVisit);
 
-  const filtered = Boolean(filter.path || filter.param || filter.ip);
+  const filtered = !scope.site || Boolean(filter.path || filter.param || filter.ip);
   const views = allViews.filter((row) => matches(row, filter));
   // With a filter, actions count when they come from the visitors who arrived that way.
   const visitors = new Set(views.map((row) => String(row.visitor)));
@@ -132,7 +167,7 @@ export async function getReport(range: Range, local: Local, filter: Filter = {},
   const robotRows = filter.param
     ? []
     : localRows(await db(`SELECT created_at, name, path, ip FROM robots WHERE day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, span(range.from, range.to)), range.from, range.to, local)
-        .filter((row) => within(pages, row) && (!filter.path || row.path === filter.path) && (!filter.ip || row.ip === filter.ip));
+        .filter((row) => countsRobot(row, pages, scope) && (!filter.path || row.path === filter.path) && (!filter.ip || row.ip === filter.ip));
   const robots = {
     views: robotRows.length,
     // A robot agent is one robot from one address on one day, like a visitor.
@@ -155,7 +190,8 @@ export async function getReport(range: Range, local: Local, filter: Filter = {},
   return {
     truncated: stored.length === LIMIT,
     robots,
-    previous: await previousTotals(range, length, filter, pages, local),
+    previous: await previousTotals(range, length, filter, pages, local, scope),
+    minutes: perMinute(views),
     totals: {
       views: views.length,
       visitors: visitors.size,
@@ -197,32 +233,24 @@ export async function deleteStatistics(path?: string) {
   }
 }
 
-/** Clicks on short links in a period: totals per link, and the detail of one (or of all). */
-export async function getLinkReport(range: Range, local: Local, slugs: string[], slug?: string, live = false) {
-  const now = Date.now();
+/** What is particular to short links: clicks per link, the click stream and the conversions. */
+export async function getLinkReport(range: Range, local: Local, slugs: string[], slug?: string, live = false, filter: Filter = {}) {
   // The live view is the same report, of the last 30 minutes only.
-  const since = live ? new Date(now - 30 * 60_000).toISOString() : "";
+  const since = live ? new Date(Date.now() - 30 * 60_000).toISOString() : "";
   const recent = (row: Row) => String(row.created_at) >= since;
-  const length = Math.round((Date.parse(range.to) - Date.parse(range.from)) / DAY) + 1;
   const rows = localRows(await db(`SELECT * FROM events WHERE type = 'click' AND day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, span(range.from, range.to)), range.from, range.to, local)
     // Only the links being looked at: in a workspace, its own.
     .filter((row) => !isRobot(row) && recent(row) && slugs.includes(String(row.slug)));
-  const chosen = slug ? rows.filter((row) => row.slug === slug) : rows;
-  const unique = (list: Row[]) => new Set(list.map((row) => row.visitor)).size;
+  const wantedClick = (row: Row) => (!slug || row.slug === slug) && matches(row, { param: filter.param, value: filter.value, ip: filter.ip });
+  const chosen = rows.filter(wantedClick);
 
   // Robots that opened a link are logged apart; they are listed but never counted as clicks.
   const wanted = new Set(slug ? [slug] : slugs);
-  const bots = localRows(await db(`SELECT created_at, name, path, ip FROM robots WHERE day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, span(range.from, range.to)), range.from, range.to, local)
-    .filter(recent)
+  const bots = filter.param ? [] : localRows(await db(`SELECT created_at, name, path, ip FROM robots WHERE day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, span(range.from, range.to)), range.from, range.to, local)
+    .filter((row) => recent(row) && (!filter.ip || row.ip === filter.ip))
     .map((row) => ({ row, slug: String(row.path).replace(/^\/|\/$/g, "").toLowerCase() }))
     .filter((bot) => wanted.has(bot.slug));
-  const utmOf = (row: Row) => {
-    try {
-      return String(JSON.parse(String(row.params || "{}")).utm_source ?? "");
-    } catch {
-      return "";
-    }
-  };
+  const utmOf = (row: Row) => String(paramsOf(row).utm_source ?? "");
   const stream = [
     ...chosen.map((row) => ({ slug: String(row.slug), at: String(row.created_at), robot: "", ip: String(row.ip ?? ""), referrer: String(row.referrer ?? ""), utm: utmOf(row), browser: String(row.browser), device: String(row.device) })),
     ...bots.map(({ row, slug }) => ({ slug, at: String(row.created_at), robot: String(row.name), ip: String(row.ip ?? ""), referrer: "", utm: "", browser: "", device: "" })),
@@ -235,42 +263,15 @@ export async function getLinkReport(range: Range, local: Local, slugs: string[],
   const conversions = goals.flatMap((goal) => {
     // Clicks are newest first, so this is the last one before the goal.
     const click = rows.find((row) => row.visitor === goal.visitor && String(row.created_at) <= String(goal.created_at));
-    if (!click || (slug && click.slug !== slug)) return [];
+    if (!click || !wantedClick(click)) return [];
     converters.add(goal.visitor);
     return [{ slug: String(click.slug), at: String(goal.created_at), type: String(goal.type), ip: String(goal.ip ?? ""), utm: utmOf(click) }];
   });
 
-  const minutes = Array<number>(30).fill(0);
-  if (live) for (const row of chosen) {
-    const age = Math.max(0, Math.floor((now - Date.parse(String(row.created_at))) / 60_000));
-    if (age < 30) minutes[29 - age]++;
-  }
-
   return {
-    minutes,
     stream,
     conversions,
     converted: converters.size,
     perLink: new Map(ranking(rows.map((row) => String(row.slug)), 1000).map((r) => [r.label, r.value])),
-    clicks: chosen.length,
-    visitors: unique(chosen),
-    ips: uniqueIps(chosen),
-    daily: Array.from({ length }, (_, i) => {
-      const day = dayOf(Date.parse(range.from) + i * DAY);
-      const onDay = chosen.filter((row) => row.day === day);
-      return { day, views: onDay.length, visitors: unique(onDay) };
-    }),
-    referrers: ranking(chosen.map((row) => String(row.referrer || "(direct)"))),
-    devices: ranking(chosen.map((row) => String(row.device))),
-    browsers: ranking(chosen.map((row) => String(row.browser))),
-    addresses: ranking(chosen.map((row) => String(row.ip ?? "")), 30),
-    hits: chosen.map((row): [string, string] => [String(row.ip ?? ""), String(row.visitor)]),
-    params: ranking(chosen.flatMap((row) => {
-      try {
-        return Object.entries(JSON.parse(String(row.params || "{}"))).map(([key, value]) => `${key}=${value}`);
-      } catch {
-        return [];
-      }
-    }), 20),
   };
 }

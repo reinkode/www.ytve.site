@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { normalizePath } from "../server/address";
-import { allows, currentContext } from "../server/context";
+import { allows, contextLinks, currentContext } from "../server/context";
 import { getLive } from "../server/report";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,10 @@ export async function GET(request: NextRequest) {
   const value = query.get("value");
   const ip = (ips && query.get("ip")) || undefined;
   try {
-    const live = await getLive({ ip, path: path ? normalizePath(path) : undefined, ...(param && value ? { param, value } : {}) }, context.workspace?.paths);
+    // Short link clicks join the page views only when the dashboard asks for it.
+    const slugs = request.cookies.get("with_links")?.value === "1" ? (await contextLinks(context)).map((link) => link.slug) : [];
+    const live = await getLive({ ip, path: path ? normalizePath(path) : undefined, ...(param && value ? { param, value } : {}) }, context.workspace?.paths,
+      { site: true, include: slugs, links: slugs });
     if (!ips) for (const visit of live.latest) visit.ip = "";
     return Response.json(live, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
