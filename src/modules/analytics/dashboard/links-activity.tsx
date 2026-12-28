@@ -4,7 +4,7 @@ import { useState } from "react";
 import { siteHost } from "../config";
 import type { Locale } from "../config";
 import { LocalTime } from "./controls";
-import { ValueIcon } from "./icons";
+import { Icon, ValueIcon } from "./icons";
 import { linksText } from "./links-text";
 import { Hint } from "./links-ui";
 
@@ -30,6 +30,9 @@ export function ClickStream({ locale, rows, showIps, showBots, actions }: { loca
   const [who, setWho] = useState("all");
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(25);
+  const [open, setOpen] = useState(false);
+  // What the list holds under the current switches; the report sends the newest 500 at most.
+  const total = rows.filter((r) => showBots || !r.robot).length;
   const needle = search.trim().toLowerCase();
   const shown = rows.filter((r) => (showBots || !r.robot) && (who === "all" || (who === "bot") === Boolean(r.robot))
     && (!needle || `${r.slug} ${r.country} ${r.referrer} ${r.utm} ${r.browser} ${r.device} ${r.robot} ${r.ip}`.toLowerCase().includes(needle)));
@@ -45,9 +48,16 @@ export function ClickStream({ locale, rows, showIps, showBots, actions }: { loca
   return (
     <section className={card}>
       <div className="flex items-start justify-between gap-3">
-        <h3 className="text-2xl font-bold">{t.stream}<Hint text={t.help.stream} /></h3>
+        <h3 className="flex items-center text-2xl font-bold">
+          <button type="button" aria-expanded={open} aria-controls="click-stream" onClick={() => setOpen(!open)} className="flex cursor-pointer items-center gap-2 text-left hover:text-brand">
+            <span className={`inline-flex transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-90" : ""}`}><Icon name="chevron" className="size-5" /></span>
+            {t.stream} ({total}{rows.length >= 500 ? "+" : ""})
+          </button>
+          <Hint text={t.help.stream} />
+        </h3>
         {actions}
       </div>
+      {open && <div id="click-stream" className="rise">
       <div className="mt-2 flex flex-wrap gap-2">
         {showBots && <select className={control} value={who} onChange={(event) => setWho(event.target.value)} aria-label={t.visitor} title={t.help.who}>
           <option value="all">{t.everyone}</option>
@@ -82,6 +92,7 @@ export function ClickStream({ locale, rows, showIps, showBots, actions }: { loca
         </div>
       )}
       {shown.length > limit && <button type="button" className="mt-3 cursor-pointer underline underline-offset-4" onClick={() => setLimit(limit + 50)}>{t.more} ({shown.length - limit})</button>}
+      </div>}
     </section>
   );
 }
