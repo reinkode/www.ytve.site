@@ -2,12 +2,12 @@
 import { randomBytes } from "node:crypto";
 import { reservedSlugs } from "../config";
 import { db, type Row } from "./db";
-import { targetUrl, utmFields } from "../shared/link-url";
+import { aliasesOf, targetUrl, utmFields } from "../shared/link-url";
 
 export { targetUrl, utmFields };
 export const redirectTypes = [302, 301, 307] as const;
 
-export type Shortlink = Record<"slug" | "title" | "destination" | "ios" | "android" | "fallback" | "expires" | "created_at" | "folder" | "tags" | "params" | "workspace" | (typeof utmFields)[number], string> & {
+export type Shortlink = Record<"slug" | "title" | "destination" | "ios" | "android" | "fallback" | "expires" | "created_at" | "folder" | "tags" | "params" | "workspace" | "aliases" | (typeof utmFields)[number], string> & {
   max_clicks: number;
   status: number;
   enabled: number;
@@ -41,7 +41,23 @@ export async function findShortlink(slug: string) {
   return row ? parse(row) : undefined;
 }
 
-const columns = ["slug", "title", "destination", "ios", "android", "fallback", ...utmFields, "expires", "max_clicks", "status", "enabled", "created_at", "folder", "tags", "params", "workspace", "track"] as const;
+const columns = ["slug", "title", "destination", "ios", "android", "fallback", ...utmFields, "expires", "max_clicks", "status", "enabled", "created_at", "folder", "tags", "params", "workspace", "track", "aliases"] as const;
+
+/** The link that answers to this name, whether it is its own or an alias. */
+export async function findByAddress(name: string) {
+  const own = await findShortlink(name);
+  if (own) return own;
+  // "_" is a wildcard for LIKE, so the matches are checked again.
+  const rows = await db("SELECT * FROM shortlinks WHERE aliases LIKE ?", [`%${name}%`]);
+  return rows.map(parse).find((link) => aliasesOf(link).includes(name));
+}
+
+/** Gives a link another short name; what was counted follows it. */
+export async function renameShortlink(from: string, to: string) {
+  await db("UPDATE shortlinks SET slug = ? WHERE slug = ?", [to, from]);
+  await db("UPDATE events SET slug = ?, path = ? WHERE slug = ? AND type IN ('click', 'external')", [to, `/${to}`, from]);
+  await db("UPDATE robots SET path = ? WHERE path IN (?, ?)", [`/${to}`, `/${from}`, `/${from}/`]);
+}
 
 export async function saveShortlink(link: Shortlink, exists: boolean) {
   if (exists) {

@@ -10,7 +10,8 @@ import { cleanPaths, createWorkspace, deleteWorkspace, listWorkspaces, membershi
 import { isRole, type GlobalRole } from "../shared/roles";
 import { clientIp, createLimiter } from "../server/rate-limit";
 import { deleteAddress, deleteStatistics } from "../server/report";
-import { deleteShortlink, resetShortlink, setShortlinkEnabled, findShortlink, isDestination, isReserved, isSlug, randomSlug, redirectTypes, saveShortlink } from "../server/shortlinks";
+import { deleteShortlink, resetShortlink, setShortlinkEnabled, findByAddress, renameShortlink, isDestination, isReserved, isSlug, randomSlug, redirectTypes, saveShortlink } from "../server/shortlinks";
+import { aliasesOf, maxAliases } from "../shared/link-url";
 
 const tooManyFromIp = createLimiter(5, 15 * 60 * 1000);
 // The IP header can be forged, so failed attempts are also capped globally.
@@ -81,16 +82,22 @@ export async function saveLink(form: FormData) {
   const existing = field("existing", 64);
   const old = existing ? await contextLink(context, existing) : undefined;
   if (existing && !old) redirect("/dashboard/?view=links");
-  const slug = old?.slug ?? (field("slug", 65).toLowerCase() || randomSlug());
+  const slug = field("slug", 65).toLowerCase() || old?.slug || randomSlug();
+  const aliases = [...new Set(form.getAll("alias").map((value) => String(value).trim().toLowerCase()).filter(Boolean))].filter((alias) => alias !== slug);
   const addresses = { destination: field("destination", 1001), ios: field("ios", 1001), android: field("android", 1001), fallback: field("fallback", 1001) };
   const back = (error: string) => `/dashboard/?view=links&error=${error}${old ? `&edit=${old.slug}` : ""}`;
-  if (!isSlug(slug) || !addresses.destination || Object.values(addresses).some((value) => value && !isDestination(value))) redirect(back("invalid"));
-  if (!old && isReserved(slug)) redirect(back("reserved"));
-  if (!old && (await findShortlink(slug))) redirect(back("taken"));
+  if (![slug, ...aliases].every(isSlug) || aliases.length > maxAliases || !addresses.destination || Object.values(addresses).some((value) => value && !isDestination(value))) redirect(back("invalid"));
+  const had = old ? [old.slug, ...aliasesOf(old)] : [];
+  for (const name of [slug, ...aliases].filter((value) => !had.includes(value))) {
+    if (isReserved(name)) redirect(back("reserved"));
+    const other = await findByAddress(name);
+    if (other && other.slug !== old?.slug) redirect(back("taken"));
+  }
   const status = Number(field("status"));
+  if (old && slug !== old.slug) await renameShortlink(old.slug, slug);
   await saveShortlink(
     {
-      ...addresses, slug, workspace: old?.workspace ?? context.workspace?.id ?? "", title: field("title", 150), folder: field("folder", 80),
+      ...addresses, slug, aliases: aliases.join(","), workspace: old?.workspace ?? context.workspace?.id ?? "", title: field("title", 150), folder: field("folder", 80),
       tags: [...new Set(field("tags", 300).split(",").map((tag) => tag.trim().toLowerCase().slice(0, 30)).filter(Boolean))].slice(0, 10).join(","),
       params: cleanParams(field("params", 4000)),
       source: field("source"), medium: field("medium"), campaign: field("campaign"), term: field("term"), content: field("content"),

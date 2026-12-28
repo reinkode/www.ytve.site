@@ -26,3 +26,7 @@ export function targetUrl(link: LinkTarget, userAgent = "", search = "") {
   for (const [key, value] of new URLSearchParams(link.params)) if (!taken.has(key)) url.searchParams.append(key, value);
   return url.toString();
 }
+
+/** The other names that answer like the link's own one, stored comma separated. */
+export const aliasesOf = (link: { aliases?: string }) => (link.aliases ? link.aliases.split(",") : []);
+export const maxAliases = 20;

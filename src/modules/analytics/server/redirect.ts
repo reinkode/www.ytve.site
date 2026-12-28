@@ -6,13 +6,13 @@ import { siteUrl } from "../config";
 import { recordEvent } from "./analytics";
 import { isDatabaseConfigured } from "./db";
 import { recordRobot } from "./robots";
-import { findShortlink, isExpired, isReserved, isSlug, targetUrl } from "./shortlinks";
+import { findByAddress, isExpired, isReserved, isSlug, targetUrl } from "./shortlinks";
 
 /** Redirect of a short link, or nothing when the address is not one. */
 export async function shortlinkRedirect(request: NextRequest, event: NextFetchEvent, slug: string) {
   if (!isDatabaseConfigured() || !isSlug(slug) || isReserved(slug)) return;
   try {
-    const link = await findShortlink(slug);
+    const link = await findByAddress(slug);
     if (!link) return;
     const { pathname, search } = request.nextUrl;
     let target = new URL(link.fallback || "/", siteUrl).toString();
@@ -37,10 +37,11 @@ export async function shortlinkRedirect(request: NextRequest, event: NextFetchEv
           tracked.searchParams.set(clidParam, clid);
           target = tracked.toString();
         }
-        event.waitUntil(recordEvent(request.headers, "click", { path: `/${slug}`, slug, referrer, query, clid }));
+        event.waitUntil(recordEvent(request.headers, "click", { path: `/${link.slug}`, slug: link.slug, referrer, query, clid }));
       }
     }
-    event.waitUntil(recordRobot(request.headers, pathname, search));
+    // Aliases are counted as the link itself.
+    event.waitUntil(recordRobot(request.headers, link.slug === slug ? pathname : `/${link.slug}`, search));
     const response = NextResponse.redirect(target, status);
     response.headers.set("Cache-Control", "private, no-store");
     return response;

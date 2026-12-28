@@ -62,6 +62,7 @@ async function connect(): Promise<Query> {
     await query(`ALTER TABLE events ADD COLUMN ${column} NOT NULL DEFAULT ''`).catch(() => {});
   await query("CREATE INDEX events_clid ON events (clid)").catch(() => {});
   await query("ALTER TABLE shortlinks ADD COLUMN track INT NOT NULL DEFAULT 0").catch(() => {});
+  await query("ALTER TABLE shortlinks ADD COLUMN aliases VARCHAR(1400) NOT NULL DEFAULT ''").catch(() => {});
   for (const column of ["folder VARCHAR(80)", "tags VARCHAR(300)", "params VARCHAR(1000)"])
     await query(`ALTER TABLE shortlinks ADD COLUMN ${column} NOT NULL DEFAULT ''`).catch(() => {});
   return query;
