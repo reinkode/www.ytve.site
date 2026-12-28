@@ -10,7 +10,7 @@ import { targetUrl, utmFields } from "../shared/link-url";
 import type { Health } from "../server/check";
 import type { Shortlink } from "../server/shortlinks";
 import { removeLink, resetLink, saveLink, toggleLink } from "./actions";
-import { Icon, type Glyph } from "./icons";
+import { Icon, SiteIcon, type Glyph } from "./icons";
 import { linksText } from "./links-text";
 import { CopyButton, QrButton } from "./qr";
 import { CountUp } from "./visuals";
@@ -446,6 +446,7 @@ export function LinkList({ locale, links, base, open, selected, canEdit }: { loc
               <div className="min-w-0 flex-1">
                 {/* One line: the title gives up room (cut with …) so the badges stay beside it. Small screens wrap. */}
                 <p className="flex flex-wrap items-center gap-2 md:flex-nowrap">
+                  <span className="flex shrink-0"><SiteIcon url={link.target} /></span>
                   <Link href={statsOf(link.slug)} prefetch={false} title={t.help.stats} className="max-w-full truncate md:max-w-64 md:shrink-0 text-xl font-semibold underline-offset-4 hover:text-brand hover:underline">/{link.slug}</Link>
                   <span title={t.help.copy} className="shrink-0 text-sm">
                     <CopyButton value={short} label={<><Icon name="copy" /><span className="sr-only">{t.copy}</span></>} done={<><Icon name="check" className="size-4 text-[#006300]" /><span className="sr-only">{t.copied}</span></>} />

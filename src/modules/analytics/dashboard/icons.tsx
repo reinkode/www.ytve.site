@@ -1,6 +1,7 @@
 "use client";
 // Small inline icons, plus site icons (favicons) for known networks and referring domains.
 import { useEffect, useRef, useState } from "react";
+import { siteHost } from "../config";
 
 const glyphs = {
   avatar: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6M6.3 18a6 6 0 0 1 11.4 0",
@@ -56,7 +57,7 @@ export function Icon({ name, className = "size-4" }: { name: Glyph; className?: 
   );
 }
 
-/** Asks DuckDuckGo for the icon, so the owner's browser never contacts an unknown referring site. */
+/** A site's icon, asked through this website, or the generic one when the site has none. */
 function Favicon({ domain, fallback }: { domain: string; fallback: Glyph }) {
   const [failed, setFailed] = useState(false);
   const image = useRef<HTMLImageElement>(null);
@@ -66,7 +67,21 @@ function Favicon({ domain, fallback }: { domain: string; fallback: Glyph }) {
   }, []);
   if (failed) return <Icon name={fallback} className="size-4 text-muted" />;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img ref={image} src={`https://icons.duckduckgo.com/ip3/${domain}.ico`} alt="" width={16} height={16} loading="lazy" referrerPolicy="no-referrer" className="size-4 shrink-0 rounded-sm" onError={() => setFailed(true)} />;
+  return <img ref={image} src={`/dashboard/site-icon/?domain=${encodeURIComponent(domain)}`} alt="" width={16} height={16} loading="lazy" referrerPolicy="no-referrer" className="size-4 shrink-0 rounded-sm" onError={() => setFailed(true)} />;
+}
+
+/** The icon of the page an address leads to; this website's own is served from here. */
+export function SiteIcon({ url }: { url: string }) {
+  let host = "";
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    // Not a complete address: the generic icon is shown.
+  }
+  if (!host) return <Icon name="globe" className="size-4 text-muted" />;
+  // eslint-disable-next-line @next/next/no-img-element
+  if (host === siteHost) return <img src="/icon.png" alt="" width={16} height={16} className="size-4 shrink-0 rounded-sm" />;
+  return <Favicon key={host} domain={host} fallback="globe" />;
 }
 
 const sites: Record<string, string> = {
