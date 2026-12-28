@@ -148,7 +148,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2 text-base">
-            <LanguageButton locale={locale} />
+            {!linksPage && !accessLog && !config && !profile && <LinksSwitch on={withLinks} label={`${t.addLinks}. ${t.addLinksHint}`} />}
+            <RobotButton shown={showBots} label={showBots ? t.hideBots : t.showBots} />
+            {canSeeIps && <EyeButton shown={showIps} label={showIps ? t.hideIps : t.showIps} />}
             <Menu key={view ?? ""} label={usersText[locale].nav} current={profile || config || accessLog}
               trigger={<Icon name="avatar" className="size-6" />}>
               <p className="border-b border-navy/10 px-3 py-2 text-sm text-muted"><strong className="text-navy">{account.name || "admin"}</strong> · {context.role ? usersText[locale].roles[context.role] : w.only}</p>
@@ -169,11 +171,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               </a>
             ))}
           </nav>
-          <div className="flex items-center gap-2 pb-1">
-            {!linksPage && !accessLog && !config && !profile && <LinksSwitch on={withLinks} label={t.addLinks} hint={t.addLinksHint} />}
-            <RobotButton shown={showBots} label={showBots ? t.hideBots : t.showBots} />
-            {canSeeIps && <EyeButton shown={showIps} label={showIps ? t.hideIps : t.showIps} />}
-          </div>
         </div>
       </header>
 

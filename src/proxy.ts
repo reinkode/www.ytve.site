@@ -29,6 +29,15 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
 
   const first = pathname.split("/")[1];
   if (isLocale(first)) {
+    // /es/dashboard and /en/dashboard open the dashboard in that language. It is not part of the statistics.
+    if (path === "/dashboard" || path.startsWith("/dashboard/")) {
+      const url = request.nextUrl.clone();
+      url.pathname = pathname.slice(first.length + 1);
+      const response = NextResponse.redirect(url);
+      response.cookies.set(localeCookie, first, { path: "/", maxAge: 31_536_000, sameSite: "lax" });
+      response.headers.set("Cache-Control", "private, no-store");
+      return response;
+    }
     event.waitUntil(recordRobot(request.headers, pathname, search));
     if (!sections.includes(path)) return;
     const url = request.nextUrl.clone();

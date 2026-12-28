@@ -206,12 +206,12 @@ export function LocalTime({ value }: { value: string }) {
 }
 
 /** A choice kept in a cookie until the browser is closed. Off by default. */
-function Toggle({ cookie, on, label, children }: { cookie: string; on: boolean; label: string; children: React.ReactNode }) {
+function Toggle({ cookie, on, label, children, maxAge }: { cookie: string; on: boolean; label: string; children: React.ReactNode; maxAge?: number }) {
   return (
     <button type="button" aria-pressed={on} aria-label={label} title={label}
       className="cursor-pointer rounded-md border-2 border-navy/30 p-1.5 aria-pressed:border-navy aria-pressed:bg-navy aria-pressed:text-white"
       onClick={() => {
-        document.cookie = `${cookie}=${on ? "" : "1"}; path=/dashboard; samesite=strict${on ? "; max-age=0" : ""}`;
+        document.cookie = `${cookie}=${on ? "" : "1"}; path=/dashboard; samesite=strict${on ? "; max-age=0" : maxAge ? `; max-age=${maxAge}` : ""}`;
         window.location.reload();
       }}>
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -221,17 +221,13 @@ function Toggle({ cookie, on, label, children }: { cookie: string; on: boolean; 
   );
 }
 
-/** Whether short link clicks join the page views of the general statistics. Off unless chosen. */
-export function LinksSwitch({ on, label, hint }: { on: boolean; label: string; hint: string }) {
+/** Whether short link clicks join the page views of the general statistics. Off unless chosen, and remembered. */
+export function LinksSwitch({ on, label }: { on: boolean; label: string }) {
   return (
-    <button type="button" aria-pressed={on} title={hint}
-      className="flex cursor-pointer items-center gap-2 rounded-md border-2 border-navy/30 px-2 py-1 text-sm font-semibold aria-pressed:border-navy aria-pressed:bg-navy aria-pressed:text-white"
-      onClick={() => {
-        document.cookie = `with_links=${on ? "" : "1"}; path=/dashboard; max-age=${on ? 0 : 31536000}; samesite=strict`;
-        window.location.reload();
-      }}>
-      <span aria-hidden="true">{on ? "✓" : "+"}</span>{label}
-    </button>
+    <Toggle cookie="with_links" on={on} label={label} maxAge={31_536_000}>
+      <path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1" />
+      {!on && <path d="M3 3l18 18" />}
+    </Toggle>
   );
 }
 
