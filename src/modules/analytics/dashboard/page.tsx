@@ -176,7 +176,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-sm">
         <p className="text-muted">{t.note.replace("{zone}", zone.replaceAll("_", " "))} <OwnVisits t={t} /></p>
-        {canDelete && (
+        {canDelete && !accessLog && !config && !profile && (
           <div className="flex flex-wrap gap-4">
             {filter.path && (
               <form action={removeStatistics}>
@@ -186,8 +186,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             )}
             {allowsGenerally(context, "purge") && (
               <form action={removeStatistics}>
-                <input type="hidden" name="all" value="yes" />
-                <DeleteButton recount label={t.removeAll} question={t.confirmRemoveAll} />
+                {/* Only what is being looked at is deleted; the question says which. */}
+                <input type="hidden" name="all" value={linksPage ? "links" : withLinks ? "all" : "site"} />
+                <DeleteButton recount label={linksPage ? t.removeLinks : t.removeAll} question={linksPage ? t.confirmRemoveLinks : withLinks ? t.confirmRemoveAll : t.confirmRemoveSite} />
               </form>
             )}
           </div>

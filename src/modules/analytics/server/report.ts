@@ -220,17 +220,33 @@ export async function getReport(range: Range, local: Local, filter: Filter = {},
   };
 }
 
-/** Deletes every record of one address (in both languages), or all of them when no path is given. */
-export async function deleteStatistics(path?: string) {
-  if (!path) {
-    await db("DELETE FROM robots");
-    return void (await db("DELETE FROM events"));
-  }
+/** Which statistics a general deletion removes: the website's, the short links' or both. */
+export type Erase = "site" | "links" | "all";
+
+/** Deletes every record of one address (in both languages). */
+export async function deleteAddress(path: string) {
   await db("DELETE FROM robots WHERE path = ?", [path]);
   const stored = await db("SELECT DISTINCT path FROM events");
   for (const row of stored) {
     if (normalizePath(String(row.path)) === path) await db("DELETE FROM events WHERE path = ?", [String(row.path)]);
   }
+}
+
+/** Deletes all statistics of one kind. Robots that opened a short link belong to the links. */
+export async function deleteStatistics(what: Erase, slugs: string[]) {
+  if (what === "all") {
+    await db("DELETE FROM robots");
+    return void (await db("DELETE FROM events"));
+  }
+  const paths = slugs.map((slug) => `/${slug}`);
+  const marks = paths.map(() => "?").join(", ");
+  if (what === "links") {
+    await db("DELETE FROM events WHERE type = 'click'");
+    if (paths.length) await db(`DELETE FROM robots WHERE path IN (${marks})`, paths);
+    return;
+  }
+  await db("DELETE FROM events WHERE type <> 'click'");
+  await db(paths.length ? `DELETE FROM robots WHERE path NOT IN (${marks})` : "DELETE FROM robots", paths);
 }
 
 /** What is particular to short links: clicks per link, the click stream and the conversions. */

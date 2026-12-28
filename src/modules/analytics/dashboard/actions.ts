@@ -5,11 +5,11 @@ import { recordAccess } from "../server/access";
 import { normalizePath } from "../server/address";
 import { changeOwnPassword, currentAccount, MIN_PASSWORD, signIn, signOut } from "../server/auth";
 import { createUser, deleteUser, findUser, isUsername, setPassword, updateUser } from "../server/users";
-import { allows, allowsGenerally, contextLink, currentContext, manages } from "../server/context";
+import { allows, allowsGenerally, contextLink, currentContext, manages, contextLinks } from "../server/context";
 import { cleanPaths, createWorkspace, deleteWorkspace, listWorkspaces, membershipsOf, removeMember, removeMemberships, setMember, updateWorkspace } from "../server/workspaces";
 import { isRole, type GlobalRole } from "../shared/roles";
 import { clientIp, createLimiter } from "../server/rate-limit";
-import { deleteStatistics } from "../server/report";
+import { deleteAddress, deleteStatistics } from "../server/report";
 import { deleteShortlink, resetShortlink, setShortlinkEnabled, findShortlink, isDestination, isReserved, isSlug, randomSlug, redirectTypes, saveShortlink } from "../server/shortlinks";
 
 const tooManyFromIp = createLimiter(5, 15 * 60 * 1000);
@@ -45,9 +45,12 @@ export async function removeStatistics(form: FormData) {
   if (!context || context.workspace || !allowsGenerally(context, "edit")) redirect("/dashboard/");
   const path = String(form.get("path") ?? "");
   // Deleting everything must be asked for explicitly, never by a missing field.
-  if (path) await deleteStatistics(normalizePath(path));
-  else if (form.get("all") === "yes" && allowsGenerally(context, "purge")) await deleteStatistics();
-  redirect("/dashboard/?deleted=1");
+  const what = String(form.get("all") ?? "");
+  if (path) await deleteAddress(normalizePath(path));
+  else if ((what === "site" || what === "links" || what === "all") && allowsGenerally(context, "purge")) {
+    await deleteStatistics(what, (await contextLinks(context)).map((link) => link.slug));
+  }
+  redirect(what === "links" ? "/dashboard/?view=links&deleted=1" : "/dashboard/?deleted=1");
 }
 
 /** Up to 20 additional parameters that fit in the column. */
