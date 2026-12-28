@@ -2,6 +2,7 @@ import type { Locale } from "../config";
 import { siteHost } from "../config";
 
 const en = {
+    seekingTitle: "Looking for the page's title…", suggestedTitle: "Suggested:",
     liveNote: "Clicks in the last 30 minutes",
     health: { checking: "Checking…", online: "Online", unverified: "Not confirmed", missing: "Page not found", error: "Server error", offline: "Not reachable" },
   healthHelp: { online: "The destination answered correctly.", unverified: "We could not confirm it: the site turns away automatic checks or took too long. It usually works for visitors; try it with the arrow button.", missing: "The destination says this page does not exist. Check the address.", error: "The destination's server answered with an error. Visitors will probably see it too.", offline: "The address cannot be reached: the domain does not exist or the server refuses the connection. Check the address." },
@@ -54,6 +55,7 @@ const en = {
 export const linksText: Record<Locale, typeof en> = {
   en,
   es: {
+    seekingTitle: "Buscando el título de la página…", suggestedTitle: "Sugerencia:",
     liveNote: "Clics en los últimos 30 minutos",
     health: { checking: "Comprobando…", online: "En línea", unverified: "Sin confirmar", missing: "La página no existe", error: "Error del servidor", offline: "No responde" },
     healthHelp: { online: "El destino respondió correctamente.", unverified: "No pudimos confirmarlo: el sitio rechaza las comprobaciones automáticas o tardó demasiado. Normalmente funciona para quien lo visita; pruébalo con el botón de la flecha.", missing: "El destino dice que esta página no existe. Revisa la dirección.", error: "El servidor del destino respondió con un error. Probablemente tus visitantes también lo vean.", offline: "No se puede llegar a la dirección: el dominio no existe o el servidor rechaza la conexión. Revisa la dirección." },

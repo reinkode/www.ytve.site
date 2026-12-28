@@ -123,6 +123,25 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel }: {
     <Field key={name} id={`link-${name}`} label={label} hint={hint}><input maxLength={1000} {...bind(name)} {...extra} /></Field>
   );
 
+  // The destination's own title, offered once the address looks complete.
+  const [found, setFound] = useState({ of: "", title: "" });
+  const address = /^(https?:\/\/[^\s/]+\.[^\s/]{2,}|\/)\S*$/i.test(values.destination.trim()) ? values.destination.trim() : "";
+  useEffect(() => {
+    if (!address) return;
+    const stop = new AbortController();
+    const wait = setTimeout(() => {
+      fetch(`/dashboard/title/?url=${encodeURIComponent(address)}`, { signal: stop.signal, cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : Promise.reject()))
+        .then(({ title }: { title: string }) => setFound({ of: address, title }))
+        .catch(() => !stop.signal.aborted && setFound({ of: address, title: "" }));
+    }, 700);
+    return () => {
+      clearTimeout(wait);
+      stop.abort();
+    };
+  }, [address]);
+  const suggested = found.of === address ? found.title : "";
+
   let preview = "";
   try {
     if (values.destination) preview = targetUrl({ ...values, params } as never, "", sample);
@@ -171,11 +190,19 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel }: {
             </span>
           )}
         </Field>
-        <Field id="link-title" label={t.name} hint={t.help.title} wide><input maxLength={150} {...bind("title")} /></Field>
-        <Field id="link-destination" label={t.destination} hint={t.help.destination} wide>
+                <Field id="link-destination" label={t.destination} hint={t.help.destination} wide>
           <span className="flex items-center gap-2">
             <input required maxLength={1000} {...bind("destination")} />
             {preview && <a href={preview} target="_blank" rel="noreferrer" title={t.open} aria-label={t.open} className="text-xl hover:text-brand">↗</a>}
+          </span>
+        </Field>
+        <Field id="link-title" label={t.name} hint={t.help.title} wide>
+          <input maxLength={150} {...bind("title")} />
+          <span aria-live="polite" className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
+            {address && found.of !== address && t.seekingTitle}
+            {suggested && suggested !== values.title && (
+              <>{t.suggestedTitle}<button type="button" className={`${chip} text-left text-navy`} onClick={() => set("title", suggested)}>{suggested}</button></>
+            )}
           </span>
         </Field>
         <Field id="link-tags" label={t.tags} hint={t.help.tags}>
@@ -475,7 +502,8 @@ export function LinkList({ locale, links, base, open, selected, canEdit }: { loc
 }
 
 /** The collapsed list of links and, on request, the form to create or change one. */
-export function LinkManager({ locale, links, base, editing, template, folders, tags, failed, selected, canEdit }: {
+export function LinkManager({ locale, links, base, editing, template, folders, tags, failed, selected, canEdit, children }: {
+  children: ReactNode;
   locale: Locale; links: LinkItem[]; base: string; editing?: Shortlink; template?: Shortlink; folders: string[]; tags: string[]; failed: boolean; selected?: string; canEdit: boolean;
 }) {
   const t = linksText[locale];
@@ -493,7 +521,8 @@ export function LinkManager({ locale, links, base, editing, template, folders, t
 
   return (
     <>
-      <div className="mt-4">
+      {/* While a link is being written, only its form is shown. */}
+      <div className="mt-4" hidden={canEdit && formOpen}>
         <button type="button" className={bar} aria-expanded={listOpen} aria-controls="link-list" title={t.help.list} onClick={() => setListOpen(!listOpen)}>
           <span className={`inline-flex transition-transform duration-200 motion-reduce:transition-none ${listOpen ? "rotate-90" : ""}`}><Icon name="chevron" className="size-5" /></span>
           <span className="inline-flex items-center gap-2 text-2xl font-bold"><Icon name="link" className="size-5 text-brand" />{t.title} ({links.length})</span>
@@ -517,6 +546,7 @@ export function LinkManager({ locale, links, base, editing, template, folders, t
           <LinkForm key={subject} template={template} locale={locale} editing={editing} cancel={base} folders={folders} tags={tags} />
         </section>
       )}
+      {!(canEdit && formOpen) && children}
     </>
   );
 }

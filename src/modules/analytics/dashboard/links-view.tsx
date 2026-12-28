@@ -58,7 +58,7 @@ export async function LinksView({ locale, params, showIps, canEdit, context, per
       <LinkManager locale={locale} canEdit={canEdit} base={href({})} editing={editing} template={template} failed={Boolean(params.error)} selected={selected}
         folders={[...new Set(links.map((l) => l.folder).filter(Boolean))].sort()}
         tags={[...new Set(links.flatMap((l) => l.tags.split(",")).filter(Boolean))].sort()}
-        links={links.map((link) => ({ ...link, clicks: report.perLink.get(link.slug) ?? 0, expired: expired.has(link.slug), target: targetUrl(link), space: space(link.workspace) }))} />
+        links={links.map((link) => ({ ...link, clicks: report.perLink.get(link.slug) ?? 0, expired: expired.has(link.slug), target: targetUrl(link), space: space(link.workspace) }))}>
 
       <div className="mt-6 flex flex-wrap items-end gap-x-8 gap-y-3 rounded-2xl border border-navy/10 bg-white p-3 text-base shadow-sm">
         <nav className="flex flex-wrap gap-2">
@@ -134,6 +134,7 @@ export async function LinksView({ locale, params, showIps, canEdit, context, per
           </section>
         )}
       </div>
+      </LinkManager>
     </>
   );
 }
