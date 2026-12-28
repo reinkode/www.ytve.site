@@ -436,7 +436,7 @@ export function LinkList({ locale, links, base, open, selected, canEdit }: { loc
         </div>
       )}
 
-      <ul className="mt-4 grid gap-3">
+      <ul className="mt-4 grid grid-cols-1 gap-3">
         {shown.map((link) => {
           const short = `${siteUrl}/${link.slug}`;
           return (
@@ -444,18 +444,21 @@ export function LinkList({ locale, links, base, open, selected, canEdit }: { loc
               onClick={(event) => !(event.target as Element).closest("a,button,input,select,label,form,dialog") && router.push(statsOf(link.slug))}
               className="rise flex cursor-pointer flex-wrap items-start gap-4 rounded-2xl border border-navy/10 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-brand/50 hover:shadow-md aria-[current=true]:border-brand aria-[current=true]:ring-2 aria-[current=true]:ring-brand/30">
               <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-2">
-                  <Link href={statsOf(link.slug)} prefetch={false} title={t.help.stats} className="text-xl font-semibold underline-offset-4 hover:text-brand hover:underline">/{link.slug}</Link>
-                  <span title={t.help.copy} className="text-sm">
+                {/* One line: the title gives up room (cut with …) so the badges stay beside it. Small screens wrap. */}
+                <p className="flex flex-wrap items-center gap-2 md:flex-nowrap">
+                  <Link href={statsOf(link.slug)} prefetch={false} title={t.help.stats} className="max-w-full truncate md:max-w-64 md:shrink-0 text-xl font-semibold underline-offset-4 hover:text-brand hover:underline">/{link.slug}</Link>
+                  <span title={t.help.copy} className="shrink-0 text-sm">
                     <CopyButton value={short} label={<><Icon name="copy" /><span className="sr-only">{t.copy}</span></>} done={<><Icon name="check" className="size-4 text-[#006300]" /><span className="sr-only">{t.copied}</span></>} />
                   </span>
-                  <a href={stateOf(link) === "active" ? short : link.target} target="_blank" rel="noopener noreferrer" title={t.help.test} aria-label={t.help.test} className={square}
+                  <a href={stateOf(link) === "active" ? short : link.target} target="_blank" rel="noopener noreferrer" title={t.help.test} aria-label={t.help.test} className={`shrink-0 ${square}`}
                     onClick={() => skipNextClick(link.slug)} onAuxClick={() => skipNextClick(link.slug)} onContextMenu={() => skipNextClick(link.slug)}>
                     <Label icon="direct" move="group-hover/act:-translate-y-0.5 group-hover/act:translate-x-0.5">{null}</Label>
                   </a>
-                  {link.title && <span className="text-muted">· {link.title}</span>}
-                  <Status state={stateOf(link)} label={t[stateOf(link)]} />
-                  <Destination slug={link.slug} target={link.target} open={open} locale={locale} />
+                  {link.title && <span title={link.title} className="min-w-0 truncate text-muted max-md:basis-full">· {link.title}</span>}
+                  <span className="flex flex-wrap items-center gap-2 md:shrink-0 md:flex-nowrap md:whitespace-nowrap">
+                    <Status state={stateOf(link)} label={t[stateOf(link)]} />
+                    <Destination slug={link.slug} target={link.target} open={open} locale={locale} />
+                  </span>
                 </p>
                 <p className="break-all text-sm text-muted">→ {link.target}</p>
                 <p className="mt-2 flex flex-wrap gap-2">
