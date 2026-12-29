@@ -1,61 +1,125 @@
 "use client";
-// The added domains that serve short links, and how to connect one.
+// The interactive parts of the domains section: adding, removing and checking a connection.
 import { useRef, useState } from "react";
-import { siteHost, siteUrl, type Locale } from "../config";
+import { siteHost, type Locale } from "../config";
 import { dropDomain, saveDomain } from "./actions";
 import { ConfirmDialog } from "./confirm-dialog";
-import { Icon } from "./icons";
+import { checkDns } from "./domain-actions";
 import { domainsText } from "./domains-text";
 
-export function Domains({ locale, domains }: { locale: Locale; domains: string[] }) {
+const plain = "cursor-pointer rounded-md border border-navy/20 bg-white px-3 py-2 hover:border-brand hover:text-brand";
+
+export function AddDomain({ locale }: { locale: Locale }) {
   const t = domainsText[locale];
-  const [open, setOpen] = useState(false);
-  const [removing, setRemoving] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
-  const site = siteHost.replace(/^www\./, "");
-  const fill = (value: string) => value.replaceAll("{site}", site).replaceAll("{url}", siteUrl);
+  return (
+    <>
+      <button type="button" className="btn btn-brand cursor-pointer" onClick={() => dialog.current?.showModal()}>+ {t.add}</button>
+      <dialog ref={dialog} aria-label={t.add} className="rise m-auto w-[min(28rem,90vw)] rounded-2xl border border-navy/10 bg-white p-6 text-left text-navy shadow-2xl backdrop:bg-navy/60">
+        <form action={saveDomain}>
+          <h3 className="text-2xl font-bold">{t.add}</h3>
+          <label className="mt-3 block">{t.name}<input name="domain" required maxLength={253} autoCapitalize="none" spellCheck={false} placeholder={t.placeholder} className="mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2" /></label>
+          <p className="mt-2 text-sm text-muted">{t.addHint}</p>
+          <div className="mt-4 flex justify-end gap-3">
+            <button type="button" className={plain} onClick={() => dialog.current?.close()}>{t.cancel}</button>
+            <button type="submit" className="btn btn-brand cursor-pointer">{t.save}</button>
+          </div>
+        </form>
+      </dialog>
+    </>
+  );
+}
+
+export function RemoveDomain({ locale, name }: { locale: Locale; name: string }) {
+  const t = domainsText[locale];
+  const dialog = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <button type="button" className={`${plain} text-brand`} onClick={() => dialog.current?.showModal()}>{t.remove}</button>
+      <ConfirmDialog ref={dialog} icon="trash" question={t.question.replace("{name}", name)} cancel={t.cancel}>
+        <form action={dropDomain} onSubmit={() => dialog.current?.close()}>
+          <input type="hidden" name="domain" value={name} />
+          <button type="submit" className="btn btn-brand cursor-pointer">{t.remove}</button>
+        </form>
+      </ConfirmDialog>
+    </>
+  );
+}
+
+type State = "ok" | "warn" | "bad";
+type Line = { state: State; title: string; detail: string };
+const marks: Record<State, [string, string]> = { ok: ["✓", "bg-[#006300]/10 text-[#006300]"], warn: ["!", "bg-[#b45309]/10 text-[#b45309]"], bad: ["✕", "bg-brand/10 text-brand"] };
+
+/** Opens the domain from this browser, as a visitor would, and asks who answers. */
+async function reach(host: string) {
+  try {
+    const response = await fetch(`https://${host}/api/domain-check/`, { cache: "no-store", signal: AbortSignal.timeout(12_000) });
+    const body = (await response.json()) as { app?: string; domain?: string };
+    return body.app === siteHost ? { here: true, domain: body.domain ?? "" } : { here: false, domain: "" };
+  } catch {
+    return null;
+  }
+}
+
+export function ConnectionCheck({ locale, name }: { locale: Locale; name: string }) {
+  const t = domainsText[locale].check;
+  const [busy, setBusy] = useState(false);
+  const [lines, setLines] = useState<Line[]>([]);
+  const [connected, setConnected] = useState<boolean>();
+
+  async function run() {
+    setBusy(true);
+    setLines([]);
+    setConnected(undefined);
+    const [dns, root, www] = await Promise.all([checkDns(name).catch(() => null), reach(name), reach(`www.${name}`)]);
+    const answers = Boolean(root?.here) && root?.domain === name;
+    const line = (state: State, title: string, detail: string): Line => ({ state, title, detail: detail.replaceAll("{domain}", name) });
+    const found: Line[] = [
+      answers ? line("ok", t.https, t.httpsOk)
+        : root?.here ? line("bad", t.https, t.httpsName)
+        : root ? line("bad", t.https, t.httpsOther)
+        : line("bad", t.https, t.httpsNone),
+    ];
+    if (dns) {
+      for (const [title, records, main] of [[t.root, dns.root, true], [t.www, dns.www, false]] as const) {
+        const values = records.a.join(", ");
+        const matches = records.a.some((ip) => dns.site.a.includes(ip));
+        const reached = main ? answers : Boolean(www?.here);
+        found.push(
+          !records.a.length ? line(main ? "bad" : "warn", title, t.noRecord.replace("{ip}", dns.ip.join(", ")))
+            : matches ? line("ok", title, t.points.replace("{found}", values))
+            : reached ? line("ok", title, t.proxied.replace("{found}", values))
+            : line(main ? "bad" : "warn", title, t.elsewhere.replace("{found}", values).replace("{ip}", dns.ip.join(", "))),
+        );
+      }
+      const stray = [...dns.root.aaaa, ...dns.www.aaaa].filter((ip) => !dns.site.aaaa.includes(ip));
+      found.push(!stray.length ? line("ok", t.aaaa, t.aaaaOk) : line(answers ? "ok" : "warn", t.aaaa, (answers ? t.proxied : t.aaaaStray).replace("{found}", [...new Set(stray)].join(", "))));
+      found.push(dns.caa ? line("warn", t.caa, t.caaFound) : line("ok", t.caa, t.caaOk));
+    } else {
+      found.push(line("warn", t.root, t.noDns));
+    }
+    setLines(found);
+    setConnected(answers);
+    setBusy(false);
+  }
 
   return (
-    <section className="mt-4 rounded-2xl border border-navy/10 bg-white p-4 text-base shadow-sm">
-      <button type="button" aria-expanded={open} aria-controls="domains" onClick={() => setOpen(!open)} className="flex w-full cursor-pointer items-center gap-3 text-left hover:text-brand">
-        <span className={`inline-flex transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-90" : ""}`}><Icon name="chevron" className="size-5" /></span>
-        <span className="text-2xl font-bold">{t.title} ({domains.length})</span>
-      </button>
-      {open && (
-        <div id="domains" className="rise">
-          <p className="mt-2 text-muted">{fill(t.intro)}</p>
-          <ul className="mt-3 grid gap-2">
-            {domains.map((name) => (
-              <li key={name} className="flex flex-wrap items-center gap-3">
-                <span className="break-all font-semibold">{name}</span>
-                <button type="button" className="cursor-pointer rounded-md border border-navy/20 px-3 py-1 text-brand hover:border-brand" onClick={() => {
-                  setRemoving(name);
-                  dialog.current?.showModal();
-                }}>{t.remove}</button>
-              </li>
-            ))}
-          </ul>
-          <form action={saveDomain} className="mt-3 flex flex-wrap items-end gap-2">
-            <label className="min-w-48 grow">{t.add}<input name="domain" required maxLength={253} autoCapitalize="none" spellCheck={false} placeholder={t.placeholder} className="mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2" /></label>
-            <button type="submit" className="btn btn-brand cursor-pointer">{t.save}</button>
-          </form>
-          <details className="mt-4">
-            <summary className="cursor-pointer font-semibold">{t.how}</summary>
-            {t.cases.map(([title, steps]) => (
-              <div key={title} className="mt-3">
-                <p className="font-semibold">{fill(title)}</p>
-                <ol className="mt-1 list-decimal pl-5">{steps.map((step) => <li key={step} className="mt-1 break-words">{fill(step)}</li>)}</ol>
-              </div>
-            ))}
-          </details>
-          <ConfirmDialog ref={dialog} icon="trash" question={t.question.replace("{name}", removing)} cancel={t.cancel}>
-            <form action={dropDomain} onSubmit={() => dialog.current?.close()}>
-              <input type="hidden" name="domain" value={removing} />
-              <button type="submit" className="btn btn-brand cursor-pointer">{t.remove}</button>
-            </form>
-          </ConfirmDialog>
-        </div>
-      )}
-    </section>
+    <>
+      <p>{t.intro.replace("{domain}", name)}</p>
+      <button type="button" disabled={busy} className="btn btn-brand mt-3 cursor-pointer disabled:opacity-60" onClick={run}>{busy ? t.checking : t.run}</button>
+      <div aria-live="polite">
+        {connected !== undefined && (
+          <p className={`mt-3 rounded-xl px-4 py-3 text-lg font-bold ${connected ? marks.ok[1] : marks.bad[1]}`}>{connected ? t.connected : t.notConnected}</p>
+        )}
+        <ul className="mt-3 grid gap-3">
+          {lines.map((l) => (
+            <li key={l.title} className="flex gap-3">
+              <span aria-hidden="true" className={`inline-flex size-7 shrink-0 items-center justify-center rounded-full font-bold ${marks[l.state][1]}`}>{marks[l.state][0]}</span>
+              <span className="min-w-0"><span className="font-semibold">{l.title}</span><span className="block break-words text-muted">{l.detail}</span></span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
   );
 }

@@ -1,7 +1,6 @@
 import type { Locale } from "../config";
-import { allowsGenerally, contextLinks, type Context } from "../server/context";
+import { contextLinks, type Context } from "../server/context";
 import { listDomains } from "../server/domains";
-import { Domains } from "./domains";
 import { locate, placeLookup } from "../server/geo";
 import { getLinkReport, getReport, lastDays, type Filter } from "../server/report";
 import { isExpired, targetUrl, type Shortlink } from "../server/shortlinks";
@@ -69,7 +68,6 @@ export async function LinksView({ locale, params, showIps, canSeeIps, canEdit, c
       {params.error && t.errors[params.error] && <p role="alert" className="mt-2 text-brand">{t.errors[params.error]}</p>}
 
       <AutoRefresh />
-      {!context.workspace && allowsGenerally(context, "edit") && <Domains locale={locale} domains={domains} />}
       <LinkManager domains={domains} locale={locale} canEdit={canEdit} base={href({})} editing={editing} template={template} failed={Boolean(params.error)} selected={selected}
         folders={[...new Set(links.map((l) => l.folder).filter(Boolean))].sort()}
         tags={[...new Set(links.flatMap((l) => l.tags.split(",")).filter(Boolean))].sort()}

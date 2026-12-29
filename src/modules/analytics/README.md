@@ -73,6 +73,6 @@ A form that should count as a conversion calls `recordEvent(headers, "lead", …
 
 ## Added domains
 
-Other domains pointed at the website can serve the short links (Dashboard → Links → Domains, general view). On them
+Other domains pointed at the website can serve the short links (Dashboard → Domains, general view; each domain has its steps and a connection check). On them
 a short name redirects and is counted, with the domain kept on the click; anything else goes to the same address on
 the website's own domain. A link may prefer a domain, which is the one shown and copied.

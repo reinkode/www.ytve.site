@@ -119,21 +119,21 @@ export async function saveLink(form: FormData) {
 /** Domains serve the whole website's links: they are handled outside any workspace. */
 async function domainEditor() {
   const context = await currentContext();
-  if (!context || context.workspace || !allowsGenerally(context, "edit")) redirect("/dashboard/?view=links");
+  if (!context || context.workspace || !allowsGenerally(context, "edit")) redirect("/dashboard/");
 }
 
 export async function saveDomain(form: FormData) {
   await domainEditor();
   const name = cleanDomain(String(form.get("domain") ?? "").slice(0, 300));
-  if (!name) redirect("/dashboard/?view=links&error=domain");
+  if (!name) redirect("/dashboard/?view=domains&error=domain");
   await addDomain(name);
-  redirect("/dashboard/?view=links");
+  redirect(`/dashboard/?view=domains&domain=${encodeURIComponent(name)}`);
 }
 
 export async function dropDomain(form: FormData) {
   await domainEditor();
   await removeDomain(String(form.get("domain") ?? ""));
-  redirect("/dashboard/?view=links");
+  redirect("/dashboard/?view=domains");
 }
 
 export async function removeLink(form: FormData) {

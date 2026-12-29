@@ -19,6 +19,8 @@ import { locate } from "../server/geo";
 import { ReportView, RobotLog } from "./report-view";
 import { linksText } from "./links-text";
 import { LinksView } from "./links-view";
+import { DomainsView } from "./domains-view";
+import { domainsText } from "./domains-text";
 import { getLocale } from "./locale";
 import { text } from "./text";
 import { ProfileView } from "./profile-view";
@@ -97,8 +99,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const { days, custom, params: period } = chosen;
   // A section added by another module; it belongs to the whole website, not to a workspace.
   const extra = !workspace && !profile ? sections.find((section) => section.view === view) : undefined;
+  // Domains serve the whole website's links.
+  const canDomains = !workspace && allowsGenerally(context, "edit");
+  const domainsPage = view === "domains" && canDomains && !profile;
   // The statistics screens: nothing else is being looked at.
-  const onStats = !linksPage && !accessLog && !config && !profile && !extra;
+  const onStats = !linksPage && !accessLog && !config && !profile && !extra && !domainsPage;
   const stats = onStats && !chosen.live;
   const range = custom ?? lastDays(days, today);
   const filter: Filter = {
@@ -135,6 +140,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const nav: [string, string, Glyph, boolean, boolean][] = [
     ["/dashboard/", linksText[locale].statsNav, "chart", onStats, Boolean(context.role)],
     ["/dashboard/?view=links", linksText[locale].title, "link", linksPage && !profile, Boolean(context.role)],
+    ["/dashboard/?view=domains", domainsText[locale].title, "globe", domainsPage, canDomains],
     ...sections.map((s): [string, string, Glyph, boolean, boolean] => [`/dashboard/?view=${s.view}`, s.label[locale], s.icon, extra === s, Boolean(context.role) && !workspace]),
   ];
   // Everything about the account and its administration hangs from the profile.
@@ -149,7 +155,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
       <KeepSignedIn />
       <LocalZone current={zone} />
-      {!accessLog && !config && !profile && !extra && <RememberPeriod value={new URLSearchParams(period).toString()} />}
+      {!accessLog && !config && !profile && !extra && !domainsPage && <RememberPeriod value={new URLSearchParams(period).toString()} />}
       <header className="border-b border-navy/10">
         <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 pb-3">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -189,7 +195,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-sm">
         <p className="text-muted">{t.note.replace("{zone}", zone.replaceAll("_", " "))} <OwnVisits t={t} /></p>
-        {canDelete && !accessLog && !config && !profile && !extra && (
+        {canDelete && !accessLog && !config && !profile && !extra && !domainsPage && (
           <div className="flex flex-wrap gap-4">
             {filter.path && (
               <form action={removeStatistics}>
@@ -254,6 +260,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <UsersView locale={locale} error={error} />
           </>
         )
+      ) : domainsPage ? (
+        <DomainsView locale={locale} selected={query.domain} error={error} />
       ) : linksPage ? (
         <LinksView zone={zone} eye={eye} bot={bot} showBots={showBots} period={chosen} context={context} locale={locale} params={query} showIps={showIps} canSeeIps={canSeeIps} canEdit={canEdit} />
       ) : accessLog ? (

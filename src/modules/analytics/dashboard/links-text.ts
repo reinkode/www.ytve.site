@@ -50,7 +50,7 @@ const en = {
   last: "Last {days} days", note: "Robots (such as link previews) are redirected but not counted. Your own clicks in this browser follow the choice shown at the top of the page.",
   errors: {
     invalid: "Check the short name (letters, numbers, - and _) and that every destination is a full https:// address or starts with /.",
-    domain: "That is not a valid domain, or it is the website's own.", taken: "That short name already exists.", reserved: "That short name is a page of your site. Choose another.",
+    taken: "That short name already exists.", reserved: "That short name is a page of your site. Choose another.",
   } as Record<string, string>,
 };
 
@@ -105,7 +105,7 @@ export const linksText: Record<Locale, typeof en> = {
     last: "Últimos {days} días", note: "Los robots (como las vistas previas) se redirigen pero no se cuentan. Tus clics desde este navegador siguen la opción que se muestra arriba.",
     errors: {
       invalid: "Revisa el nombre corto (letras, números, - y _) y que cada destino sea una dirección https:// completa o empiece por /.",
-      domain: "Ese dominio no es válido, o es el de la propia web.", taken: "Ese nombre corto ya existe.", reserved: "Ese nombre es una página de tu web. Elige otro.",
+      taken: "Ese nombre corto ya existe.", reserved: "Ese nombre es una página de tu web. Elige otro.",
     },
   },
 };
