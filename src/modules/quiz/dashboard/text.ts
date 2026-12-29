@@ -2,7 +2,7 @@ export const quizText = {
   en: {
     title: "Quizzes", intro: "New quizzes start paused: only you can see them, with Preview. Press play to open one to others, and share it with a short link or alias.",
     name: "Name (only you see it)", type: "Type", create: "Create quiz", empty: "No quizzes yet.", active: "Active", paused: "Paused",
-    copy: "Copy address", copied: "Copied", open: "Preview", toLink: "Make a short link or alias", pause: "Pause (and its links)", resume: "▶ Play", rename: "Change name", save: "Save",
+    copy: "Copy address", copied: "Copied", open: "Preview", toLink: "Make a short link or alias", pause: "❚❚ Pause", resume: "▶ Play", manage: "Details", rename: "Change name", save: "Save",
     noLinks: "None yet. Make one to share this quiz.", pausedHint: "While paused, nobody outside the dashboard can open it, by any address.",
     internal: "Internal address (not recommended for sharing)", internalHint: "Better share a short link or alias: you can change where it leads, and it keeps its own statistics. This address cannot be changed.", remove: "Delete",
     removeQuestion: "Delete the quiz “{name}” and all its answers? Its address stops working. This cannot be undone.",
@@ -16,7 +16,7 @@ export const quizText = {
   es: {
     title: "Cuestionarios", intro: "Los cuestionarios nuevos empiezan en pausa: solo tú los ves, con la vista previa. Actívalo para abrirlo a otros y compártelo con un enlace corto o alias.",
     name: "Nombre (solo lo ves tú)", type: "Tipo", create: "Crear cuestionario", empty: "Todavía no hay cuestionarios.", active: "Activo", paused: "Pausado",
-    copy: "Copiar dirección", copied: "Copiada", open: "Vista previa", toLink: "Crear enlace corto o alias", pause: "Pausar (y sus enlaces)", resume: "▶ Activar", rename: "Cambiar nombre", save: "Guardar",
+    copy: "Copiar dirección", copied: "Copiada", open: "Vista previa", toLink: "Crear enlace corto o alias", pause: "❚❚ Pausar", resume: "▶ Activar", manage: "Detalles", rename: "Cambiar nombre", save: "Guardar",
     noLinks: "Todavía ninguno. Crea uno para compartir este cuestionario.", pausedHint: "En pausa, nadie fuera del panel puede abrirlo, con ninguna dirección.",
     internal: "Dirección interna (no se recomienda compartirla)", internalHint: "Es mejor compartir un enlace corto o alias: puedes cambiar adónde lleva y tiene sus propias estadísticas. Esta dirección no se puede cambiar.", remove: "Borrar",
     removeQuestion: "¿Borrar el cuestionario «{name}» y todas sus respuestas? Su dirección deja de funcionar. No se puede deshacer.",

@@ -1,6 +1,7 @@
 // The quiz manager inside the dashboard: addresses, state and answers.
 import { siteUrl } from "@/modules/analytics/config";
 import { LocalTime } from "@/modules/analytics/dashboard/controls";
+import { Icon } from "@/modules/analytics/dashboard/icons";
 import { CopyButton } from "@/modules/analytics/dashboard/qr";
 import { listShortlinks } from "@/modules/analytics/server/shortlinks";
 import { aliasesOf, linkBase } from "@/modules/analytics/shared/link-url";
@@ -13,6 +14,8 @@ import { addQuiz, editQuizName, removeQuiz, removeResponse, toggleQuiz } from ".
 import { ConfirmButton, DeleteQuizButton } from "./confirm-button";
 import { quizText } from "./text";
 
+// The same colours as active and paused links.
+const states = { active: "bg-[#006300]/10 text-[#006300]", paused: "bg-[#b45309]/10 text-[#b45309]" };
 const card = "rounded-2xl border border-navy/10 bg-white p-5 shadow-sm";
 const field = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2 text-base";
 const tool = "cursor-pointer rounded-md border border-navy/20 bg-white px-3 py-1.5 text-base hover:border-brand hover:text-brand";
@@ -29,17 +32,18 @@ export async function QuizzesView({ locale, canEdit }: { locale: Locale; canEdit
       <h2 id="quizzes-title" className="mt-4 text-3xl font-bold">{t.title}</h2>
       <p className="mt-1 text-base text-muted">{t.intro}</p>
 
-      {canEdit && (
-        <form action={addQuiz} className={`mt-4 flex flex-wrap items-end gap-3 text-base ${card}`}>
-          <label className="min-w-48 grow">{t.name}<input name="name" required maxLength={100} className={field} /></label>
-          <label className="min-w-48">{t.type}
-            <select name="type" className={field}>{Object.entries(quizTypes).map(([id, type]) => <option key={id} value={id}>{type.name[locale]}</option>)}</select>
-          </label>
-          <button type="submit" className="btn btn-brand cursor-pointer">{t.create}</button>
-        </form>
-      )}
-
       {quizzes.length === 0 && <p className="mt-4 text-muted">{t.empty}</p>}
+      {quizzes.length > 0 && (
+      <details open className="group/list mt-4">
+        <summary className={`flex cursor-pointer list-none flex-wrap items-center gap-3 ${card}`}>
+          <span className="inline-flex transition-transform group-open/list:rotate-90 motion-reduce:transition-none"><Icon name="chevron" className="size-5" /></span>
+          <span className="inline-flex items-center gap-2 text-2xl font-bold"><Icon name="quiz" className="size-5 text-brand" />{t.title} ({quizzes.length})</span>
+          <span className="ml-auto flex flex-wrap gap-2 text-sm font-semibold">
+            <span className={`rounded-full px-3 py-1 ${states.active}`}>● {quizzes.filter((quiz) => quiz.enabled).length} · {t.active}</span>
+            <span className={`rounded-full px-3 py-1 ${states.paused}`}>❚❚ {quizzes.filter((quiz) => !quiz.enabled).length} · {t.paused}</span>
+          </span>
+        </summary>
+        <ul className="mt-2 space-y-2">
       {quizzes.map((quiz) => {
         const address = `${siteUrl}${quizPath(quiz.token)}/`;
         const answers = responses?.get(quiz.token) ?? [];
@@ -48,13 +52,22 @@ export async function QuizzesView({ locale, canEdit }: { locale: Locale; canEdit
         const link = `/dashboard/?${new URLSearchParams({ view: "links", new: "1", destination: `${quizPath(quiz.token)}/`, title: quiz.name, folder: linkFolder })}`;
         const paused = !quiz.enabled;
         return (
-          <article key={quiz.token} className={`mt-4 ${card}`}>
+          <li key={quiz.token} className={`rounded-2xl border border-l-8 border-navy/10 bg-white p-4 shadow-sm ${paused ? "border-l-[#b45309]" : "border-l-[#006300]"}`}>
             <div className="flex flex-wrap items-center gap-3">
-              <h3 className="text-2xl font-bold break-all">{quiz.name}</h3>
-              <span className={`rounded-full px-2 text-sm font-semibold ${quiz.enabled ? "bg-[#006300]/10 text-[#006300]" : "bg-mist text-muted"}`}>{quiz.enabled ? t.active : t.paused}</span>
-              <span className="text-sm text-muted">{quizTypes[quiz.type]?.name[locale] ?? quiz.type}</span>
-              <span className="text-sm text-muted"><LocalTime value={quiz.created_at} /></span>
+              <span className={`inline-flex w-28 shrink-0 justify-center rounded-full px-2 py-1 text-sm font-bold uppercase ${paused ? states.paused : states.active}`}>{paused ? `❚❚ ${t.paused}` : `● ${t.active}`}</span>
+              <h3 className="min-w-40 grow break-all text-2xl font-bold">{quiz.name}</h3>
+              {canEdit && (
+                <form action={toggleQuiz}>
+                  <input type="hidden" name="token" value={quiz.token} />
+                  <input type="hidden" name="enabled" value={paused ? "1" : "0"} />
+                  <button type="submit" className={paused ? "btn btn-brand cursor-pointer" : tool}>{paused ? t.resume : t.pause}</button>
+                </form>
+              )}
+              <a className={tool} href={`/dashboard/quiz/${quiz.token}/`} target="_blank" rel="noopener noreferrer">{t.open}</a>
             </div>
+            <details className="mt-2">
+              <summary className="w-fit cursor-pointer text-base underline underline-offset-4 hover:text-brand">{t.manage}{responses ? ` · ${t.responses}: ${answers.length}` : ""}</summary>
+              <p className="mt-2 text-sm text-muted">{quizTypes[quiz.type]?.name[locale] ?? quiz.type} · <LocalTime value={quiz.created_at} /></p>
             {canEdit && (
               <details className="mt-2 text-base">
                 <summary className="w-fit cursor-pointer underline underline-offset-4 hover:text-brand">{t.rename}</summary>
@@ -65,23 +78,13 @@ export async function QuizzesView({ locale, canEdit }: { locale: Locale; canEdit
                 </form>
               </details>
             )}
-            <div className="mt-3 flex flex-wrap gap-2">
-              {canEdit && (
-                <form action={toggleQuiz}>
-                  <input type="hidden" name="token" value={quiz.token} />
-                  <input type="hidden" name="enabled" value={paused ? "1" : "0"} />
-                  <button type="submit" className={paused ? "btn btn-brand cursor-pointer" : tool}>{paused ? t.resume : t.pause}</button>
-                </form>
-              )}
-              <a className={tool} href={`/dashboard/quiz/${quiz.token}/`} target="_blank" rel="noopener noreferrer">{t.open}</a>
-              {canEdit && (
-                <>
-                  <a className={tool} href={link}>{t.toLink}</a>
-                  <DeleteQuizButton action={removeQuiz} token={quiz.token} links={names} fallback={unavailablePath} className={`${tool} text-brand`}
-                    t={{ label: t.remove, question: t.removeQuestion.replace("{name}", quiz.name), cancel: t.cancel, warning: t.linksWarning, keep: t.keepLinks, keepHint: t.keepLinksHint, destination: t.destination, drop: t.dropLinks, dropHint: t.dropLinksHint }} />
-                </>
-              )}
-            </div>
+            {canEdit && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                <a className={tool} href={link}>{t.toLink}</a>
+                <DeleteQuizButton action={removeQuiz} token={quiz.token} links={names} fallback={unavailablePath} className={`${tool} text-brand`}
+                  t={{ label: t.remove, question: t.removeQuestion.replace("{name}", quiz.name), cancel: t.cancel, warning: t.linksWarning, keep: t.keepLinks, keepHint: t.keepLinksHint, destination: t.destination, drop: t.dropLinks, dropHint: t.dropLinksHint }} />
+              </div>
+            )}
             <div className="mt-3 text-base">
               <p className="font-semibold">{t.links}</p>
               {linked.length === 0 && <p className="text-muted">{t.noLinks}</p>}
@@ -130,9 +133,25 @@ export async function QuizzesView({ locale, canEdit }: { locale: Locale; canEdit
                 ))}
               </details>
             )}
-          </article>
+            </details>
+          </li>
         );
       })}
+        </ul>
+      </details>
+      )}
+      {canEdit && (
+        <details className="mt-4" open={quizzes.length === 0}>
+          <summary className="btn btn-brand w-fit cursor-pointer list-none">+ {t.create}</summary>
+          <form action={addQuiz} className={`mt-3 flex flex-wrap items-end gap-3 text-base ${card}`}>
+            <label className="min-w-48 grow">{t.name}<input name="name" required maxLength={100} className={field} /></label>
+            <label className="min-w-48">{t.type}
+              <select name="type" className={field}>{Object.entries(quizTypes).map(([id, type]) => <option key={id} value={id}>{type.name[locale]}</option>)}</select>
+            </label>
+            <button type="submit" className="btn btn-brand cursor-pointer">{t.create}</button>
+          </form>
+        </details>
+      )}
     </section>
   );
 }
