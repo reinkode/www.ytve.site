@@ -2,7 +2,7 @@ import type { Locale } from "../config";
 import { contextLinks, type Context } from "../server/context";
 import { locate, placeLookup } from "../server/geo";
 import { getLinkReport, getReport, lastDays, type Filter } from "../server/report";
-import { isExpired, targetUrl } from "../server/shortlinks";
+import { isExpired, targetUrl, type Shortlink } from "../server/shortlinks";
 import { ClickStream, Conversions } from "./links-activity";
 import { dayIn } from "../shared/time";
 import { periodDays, type Period } from "../shared/period";
@@ -24,7 +24,11 @@ export async function LinksView({ locale, params, showIps, canSeeIps, canEdit, c
   const space = (id: string) => (context.workspace ? "" : (context.choices.find((w) => w.id === id)?.name ?? ""));
   const selected = links.find((l) => l.slug === params.link)?.slug;
   const editing = canEdit ? links.find((l) => l.slug === params.edit) : undefined;
-  const template = canEdit ? links.find((l) => l.slug === params.copy) : undefined;
+  // Another section may open the form already filled in, e.g. to make a link for a quiz.
+  const draft = canEdit && params.new
+    ? ({ slug: "", destination: params.destination ?? "", title: params.title ?? "", folder: params.folder ?? "", tags: "", params: "", status: 302, enabled: 1, max_clicks: 0, track: 0 } as unknown as Shortlink)
+    : undefined;
+  const template = canEdit ? (links.find((l) => l.slug === params.copy) ?? draft) : undefined;
   const slugs = links.map((l) => l.slug);
   const filter: Filter = {
     param: params.param && params.value ? params.param : undefined,

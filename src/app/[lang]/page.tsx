@@ -108,7 +108,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
               </article>
             ))}
           </div>
-          <div className="mt-8"><Contact t={t.contact} /></div>
+          <div id="contact" className="mt-8"><Contact t={t.contact} /></div>
           {/* Only shown once the Brevo variables are set at build time. */}
           {brevoConfig() && <div className="mt-12"><LeadForm locale={lang} t={t.form} /></div>}
         </section>

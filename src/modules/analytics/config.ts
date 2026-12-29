@@ -10,7 +10,7 @@ export const siteUrl = site.url;
 export const siteHost = new URL(site.url).host;
 
 /** Short names that would hide a page or redirect of the website. */
-export const reservedSlugs = ["en", "es", "api", "dashboard", "privacy", "videos", "method", "services", "about", "youtube", "subscribe", "home"];
+export const reservedSlugs = ["en", "es", "api", "dashboard", "privacy", "videos", "method", "services", "about", "youtube", "subscribe", "home", "q"];
 
 /** Requests made by the hosting itself (here Hostinger and LiteSpeed) are not visitors. */
 export const isHostingRobot = (ip: string, params: Record<string, string>) =>

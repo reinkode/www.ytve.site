@@ -7,6 +7,7 @@ import { isDatabaseConfigured } from "../server/db";
 import { dayIn, validZone, ZONE_COOKIE } from "../shared/time";
 import { PERIOD_COOKIE, periodDays, periodOf } from "../shared/period";
 import { getReport, lastDays, type Filter } from "../server/report";
+import { sections } from "../sections";
 import { login, logout, removeStatistics } from "./actions";
 import { DeleteButton, EyeButton, KeepSignedIn, LanguageButton, LanguageChoice, LinksSwitch, LocalTime, LocalZone, Menu, OwnVisits, RememberPeriod, RobotButton, WorkspaceSwitch } from "./controls";
 import { LivePanel } from "./live";
@@ -88,7 +89,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   // Without a chosen period the dashboard shows what is happening now.
   const chosen = periodOf(today, query, (await cookies()).get(PERIOD_COOKIE)?.value);
   const { days, custom, params: period } = chosen;
-  const stats = !linksPage && !config && !profile && !chosen.live;
+  // A section added by another module; it belongs to the whole website, not to a workspace.
+  const extra = !workspace && !profile ? sections.find((section) => section.view === view) : undefined;
+  // The statistics screens: nothing else is being looked at.
+  const onStats = !linksPage && !accessLog && !config && !profile && !extra;
+  const stats = onStats && !chosen.live;
   const range = custom ?? lastDays(days, today);
   const filter: Filter = {
     path: rawPath ? normalizePath(rawPath) : undefined,
@@ -122,8 +127,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const eye = canSeeIps ? <EyeButton shown={showIps} label={showIps ? t.hideIps : t.showIps} /> : null;
   const bot = <RobotButton shown={showBots} label={showBots ? t.hideBots : t.showBots} />;
   const nav: [string, string, Glyph, boolean, boolean][] = [
-    ["/dashboard/", linksText[locale].statsNav, "chart", !linksPage && !accessLog && !config && !profile, Boolean(context.role)],
+    ["/dashboard/", linksText[locale].statsNav, "chart", onStats, Boolean(context.role)],
     ["/dashboard/?view=links", linksText[locale].title, "link", linksPage && !profile, Boolean(context.role)],
+    ...sections.map((s): [string, string, Glyph, boolean, boolean] => [`/dashboard/?view=${s.view}`, s.label[locale], s.icon, extra === s, Boolean(context.role) && !workspace]),
   ];
   // Everything about the account and its administration hangs from the profile.
   const menu: [string, string, Glyph, boolean, boolean][] = [
@@ -134,10 +140,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const entry = "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-mist hover:text-brand aria-[current=page]:font-bold aria-[current=page]:text-brand";
 
   return (
-    <main className="container-page py-6">
+    <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
       <KeepSignedIn />
       <LocalZone current={zone} />
-      {!accessLog && !config && !profile && <RememberPeriod value={new URLSearchParams(period).toString()} />}
+      {!accessLog && !config && !profile && !extra && <RememberPeriod value={new URLSearchParams(period).toString()} />}
       <header className="border-b border-navy/10">
         <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 pb-3">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -148,7 +154,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2 text-base">
-            {!linksPage && !accessLog && !config && !profile && <LinksSwitch on={withLinks} label={`${t.addLinks}. ${t.addLinksHint}`} />}
+            {onStats && <LinksSwitch on={withLinks} label={`${t.addLinks}. ${t.addLinksHint}`} />}
             <RobotButton shown={showBots} label={showBots ? t.hideBots : t.showBots} />
             {canSeeIps && <EyeButton shown={showIps} label={showIps ? t.hideIps : t.showIps} />}
             <Menu key={view ?? ""} label={usersText[locale].nav} current={profile || config || accessLog}
@@ -162,21 +168,22 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             </Menu>
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-          <nav className="flex flex-wrap gap-1 self-end text-base">
-            {nav.filter((item) => item[4]).map(([href, label, icon, current]) => (
-              <a key={href} href={href} aria-current={current ? "page" : undefined}
-                className="-mb-px inline-flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 hover:text-brand aria-[current=page]:border-brand aria-[current=page]:font-bold">
-                <Icon name={icon} />{label}
-              </a>
-            ))}
-          </nav>
-        </div>
       </header>
+
+      <div className="md:grid md:grid-cols-[12rem_minmax(0,1fr)] md:items-start md:gap-6">
+      <nav aria-label={t.title} className="mt-4 flex flex-wrap gap-1 text-base md:sticky md:top-4 md:flex-col">
+        {nav.filter((item) => item[4]).map(([href, label, icon, current]) => (
+          <a key={href} href={href} aria-current={current ? "page" : undefined}
+            className="inline-flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-white hover:text-brand aria-[current=page]:bg-navy aria-[current=page]:font-bold aria-[current=page]:text-white">
+            <Icon name={icon} />{label}
+          </a>
+        ))}
+      </nav>
+      <div className="min-w-0">
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-sm">
         <p className="text-muted">{t.note.replace("{zone}", zone.replaceAll("_", " "))} <OwnVisits t={t} /></p>
-        {canDelete && !accessLog && !config && !profile && (
+        {canDelete && !accessLog && !config && !profile && !extra && (
           <div className="flex flex-wrap gap-4">
             {filter.path && (
               <form action={removeStatistics}>
@@ -199,7 +206,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {workspace && workspace.paths.length === 0 && !linksPage && !config && !profile && <p className="mt-4 text-muted">{w.noPages}</p>}
       {deleted && <p role="status" className="mt-4 font-bold">{t.deleted}</p>}
 
-      {!linksPage && !accessLog && !config && !profile && (
+      {onStats && (
       <div className="mt-4 flex flex-wrap items-end gap-x-8 gap-y-3 rounded-2xl border border-navy/10 bg-white p-3 text-base shadow-sm">
         <nav className="flex flex-wrap gap-2">
           <a href={liveHref} aria-current={!stats && !accessLog && !linksPage ? "page" : undefined}
@@ -232,6 +239,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       {profile ? (
         <ProfileView locale={locale} account={account} error={error} saved={Boolean(query.saved)} />
+      ) : extra ? (
+        <extra.View locale={locale} canEdit={canEdit} />
       ) : config ? (
         workspace ? <MembersView locale={locale} workspace={workspace} error={error} /> : (
           <>
@@ -304,6 +313,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       )}
         </>
       )}
+      </div>
+      </div>
     </main>
   );
 }
