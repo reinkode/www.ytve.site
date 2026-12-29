@@ -1,5 +1,6 @@
 // The quiz manager inside the dashboard: addresses, state and answers.
 import { siteUrl } from "@/modules/analytics/config";
+import type { SectionStats } from "@/modules/analytics/sections";
 import { LocalTime } from "@/modules/analytics/dashboard/controls";
 import { Icon } from "@/modules/analytics/dashboard/icons";
 import { CopyButton } from "@/modules/analytics/dashboard/qr";
@@ -10,8 +11,11 @@ import { linksTo } from "../server/links";
 import { listQuizzes, listResponses } from "../server/store";
 import { quizTypes } from "../types";
 import { labelOf, questionNames } from "../youtube-plan/content";
-import { addQuiz, editQuizName, removeQuiz, removeResponse, toggleQuiz } from "./actions";
+import { addQuiz, editQuizName, linkQuizAddress, removeQuiz, removeResponse, toggleQuiz, unlinkQuizAddress } from "./actions";
+import { LinkExisting, UnlinkButton } from "./link-buttons";
 import { ConfirmButton, DeleteQuizButton } from "./confirm-button";
+import { PlayButton } from "./play-button";
+import { QuizStats } from "./stats";
 import { quizText } from "./text";
 
 // The same colours as active and paused links.
@@ -20,12 +24,18 @@ const card = "rounded-2xl border border-navy/10 bg-white p-5 shadow-sm";
 const field = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2 text-base";
 const tool = "cursor-pointer rounded-md border border-navy/20 bg-white px-3 py-1.5 text-base hover:border-brand hover:text-brand";
 
-export async function QuizzesView({ locale, canEdit }: { locale: Locale; canEdit: boolean }) {
+export async function QuizzesView({ locale, canEdit, stats }: { locale: Locale; canEdit: boolean; stats: SectionStats }) {
   const t = quizText[locale];
   const quizzes = await listQuizzes();
   const shortlinks = await listShortlinks();
   // Answers carry personal data: only for those who may edit.
   const responses = canEdit ? await listResponses() : null;
+  // The address people are given: the short link if there is one, else the quiz's own.
+  const addressOf = (token: string) => {
+    const [first] = linksTo(shortlinks, token);
+    return first ? `${linkBase(first.domain).replace(/^https:\/\/(www\.)?/, "")}/${first.slug}` : `${quizPath(token)}/ (${t.noLink})`;
+  };
+  const generated = (type: string) => quizzes.filter((quiz) => quiz.type === type).map((quiz) => addressOf(quiz.token)).join(", ") || t.notYet;
 
   return (
     <section aria-labelledby="quizzes-title">
@@ -51,19 +61,30 @@ export async function QuizzesView({ locale, canEdit }: { locale: Locale; canEdit
         const names = linked.flatMap((l) => [l.slug, ...aliasesOf(l)]).map((name) => `/${name}`);
         const link = `/dashboard/?${new URLSearchParams({ view: "links", new: "1", destination: `${quizPath(quiz.token)}/`, title: quiz.name, folder: linkFolder })}`;
         const paused = !quiz.enabled;
+        const others = shortlinks.filter((s) => !linked.includes(s)).map((s) => ({ slug: s.slug, label: [s.slug, ...aliasesOf(s)].map((n) => `/${n}`).join(", "), destination: s.destination }));
         return (
           <li key={quiz.token} className={`rounded-2xl border border-l-8 border-navy/10 bg-white p-4 shadow-sm ${paused ? "border-l-[#b45309]" : "border-l-[#006300]"}`}>
             <div className="flex flex-wrap items-center gap-3">
               <span className={`inline-flex w-28 shrink-0 justify-center rounded-full px-2 py-1 text-sm font-bold uppercase ${paused ? states.paused : states.active}`}>{paused ? `❚❚ ${t.paused}` : `● ${t.active}`}</span>
-              <h3 className="min-w-40 grow break-all text-2xl font-bold">{quiz.name}</h3>
-              {canEdit && (
+              <div className="min-w-40 grow">
+                <h3 className="break-all text-2xl font-bold">{quiz.name}</h3>
+                <p className="break-all text-sm text-muted">{addressOf(quiz.token)}</p>
+              </div>
+              {canEdit && (paused && linked.length === 0 ? (
+                <PlayButton action={toggleQuiz} token={quiz.token} linkHref={link}
+                  t={{ label: t.resume, question: t.noLinkQuestion.replace("{name}", quiz.name), cancel: t.cancel, anyway: t.playAnyway, create: t.playAndLink }} />
+              ) : (
                 <form action={toggleQuiz}>
                   <input type="hidden" name="token" value={quiz.token} />
                   <input type="hidden" name="enabled" value={paused ? "1" : "0"} />
                   <button type="submit" className={paused ? "btn btn-brand cursor-pointer" : tool}>{paused ? t.resume : t.pause}</button>
                 </form>
-              )}
+              ))}
               <a className={tool} href={`/dashboard/quiz/${quiz.token}/`} target="_blank" rel="noopener noreferrer">{t.open}</a>
+              {canEdit && (
+                <DeleteQuizButton action={removeQuiz} token={quiz.token} links={names} fallback={unavailablePath} className={`${tool} text-brand`}
+                  t={{ label: t.remove, question: t.removeQuestion.replace("{name}", quiz.name), cancel: t.cancel, warning: t.linksWarning, keep: t.keepLinks, keepHint: t.keepLinksHint, destination: t.destination, drop: t.dropLinks, dropHint: t.dropLinksHint }} />
+              )}
             </div>
             <details className="mt-2">
               <summary className="w-fit cursor-pointer text-base underline underline-offset-4 hover:text-brand">{t.manage}{responses ? ` · ${t.responses}: ${answers.length}` : ""}</summary>
@@ -81,8 +102,6 @@ export async function QuizzesView({ locale, canEdit }: { locale: Locale; canEdit
             {canEdit && (
               <div className="mt-3 flex flex-wrap gap-2">
                 <a className={tool} href={link}>{t.toLink}</a>
-                <DeleteQuizButton action={removeQuiz} token={quiz.token} links={names} fallback={unavailablePath} className={`${tool} text-brand`}
-                  t={{ label: t.remove, question: t.removeQuestion.replace("{name}", quiz.name), cancel: t.cancel, warning: t.linksWarning, keep: t.keepLinks, keepHint: t.keepLinksHint, destination: t.destination, drop: t.dropLinks, dropHint: t.dropLinksHint }} />
               </div>
             )}
             <div className="mt-3 text-base">
@@ -96,11 +115,20 @@ export async function QuizzesView({ locale, canEdit }: { locale: Locale; canEdit
                       {i > 0 && <span className="text-sm text-muted">{t.alias}</span>}
                       {(paused || !l.enabled) && <span className="rounded-full bg-mist px-2 text-sm text-muted">{t.paused}</span>}
                       <CopyButton value={`${linkBase(l.domain)}/${name}`} label={t.copy} done={t.copied} />
+                      {canEdit && (
+                        <UnlinkButton action={unlinkQuizAddress} token={quiz.token} name={name} fallback={unavailablePath}
+                          t={{ label: t.unlink, destination: t.destination, cancel: t.cancel, question: (i > 0 ? t.unlinkAlias : aliasesOf(l).length ? t.unlinkWithAliases : t.unlinkLink)
+                            .replace("{name}", `/${name}`).replace("{aliases}", aliasesOf(l).map((a) => `/${a}`).join(", ")) }} />
+                      )}
                     </li>
                   )))}
                 </ul>
               )}
               {paused && <p className="mt-1 text-sm text-muted">{t.pausedHint}</p>}
+              {canEdit && others.length > 0 && (
+                <LinkExisting action={linkQuizAddress} token={quiz.token} links={others}
+                  t={{ label: t.linkExisting, pick: t.pickLink, button: t.link, cancel: t.cancel, question: `${t.linkQuestion}${paused ? ` ${t.linkPaused}` : ""}` }} />
+              )}
               {linked.length > 0 && <a className="mt-1 inline-block underline underline-offset-4 hover:text-brand" href="/dashboard/?view=links">{t.seeLinks}</a>}
             </div>
             <details className="mt-3 text-base">
@@ -146,12 +174,14 @@ export async function QuizzesView({ locale, canEdit }: { locale: Locale; canEdit
           <form action={addQuiz} className={`mt-3 flex flex-wrap items-end gap-3 text-base ${card}`}>
             <label className="min-w-48 grow">{t.name}<input name="name" required maxLength={100} className={field} /></label>
             <label className="min-w-48">{t.type}
-              <select name="type" className={field}>{Object.entries(quizTypes).map(([id, type]) => <option key={id} value={id}>{type.name[locale]}</option>)}</select>
+              <select name="type" className={field}>{Object.entries(quizTypes).map(([id, type]) => <option key={id} value={id}>{type.name[locale]} · {generated(id)}</option>)}</select>
             </label>
             <button type="submit" className="btn btn-brand cursor-pointer">{t.create}</button>
           </form>
         </details>
       )}
+
+      {quizzes.length > 0 && <QuizStats locale={locale} quizzes={quizzes} shortlinks={shortlinks} stats={stats} />}
     </section>
   );
 }

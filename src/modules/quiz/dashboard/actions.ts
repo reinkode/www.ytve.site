@@ -3,8 +3,8 @@ import { redirect } from "next/navigation";
 import { allows, currentContext } from "@/modules/analytics/server/context";
 import { isDestination } from "@/modules/analytics/server/shortlinks";
 import { unavailablePath } from "../config";
-import { deleteLinks, isQuizAddress, pauseLinks, redirectLinks, resumeLinks } from "../server/links";
-import { createQuiz, deleteQuiz, deleteResponse, renameQuiz, setQuizEnabled } from "../server/store";
+import { deleteLinks, isQuizAddress, linkExisting, pauseLinks, unlinkAddress, redirectLinks, resumeLinks } from "../server/links";
+import { createQuiz, deleteQuiz, deleteResponse, findQuiz, renameQuiz, setQuizEnabled } from "../server/store";
 import { quizTypes } from "../types";
 
 const back = "/dashboard/?view=quizzes";
@@ -38,6 +38,23 @@ export async function toggleQuiz(form: FormData) {
   const enabled = value(form, "enabled") === "1";
   await setQuizEnabled(token, enabled);
   await (enabled ? resumeLinks : pauseLinks)(token);
+  // Played together with "make a link": on to the link form, already filled in.
+  const then = value(form, "then");
+  redirect(then.startsWith("/dashboard/?") ? then : back);
+}
+
+export async function unlinkQuizAddress(form: FormData) {
+  await editor();
+  const token = value(form, "token");
+  const destination = value(form, "destination").slice(0, 1000);
+  await unlinkAddress(token, value(form, "name"), isDestination(destination) && !isQuizAddress(destination, token) ? destination : unavailablePath);
+  redirect(back);
+}
+
+export async function linkQuizAddress(form: FormData) {
+  await editor();
+  const quiz = await findQuiz(value(form, "token"));
+  if (quiz) await linkExisting(quiz.token, value(form, "slug"), Boolean(quiz.enabled));
   redirect(back);
 }
 

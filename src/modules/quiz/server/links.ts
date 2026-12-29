@@ -1,6 +1,8 @@
 // Server-only: the short links that lead to a quiz follow what happens to it.
 import { siteUrl } from "@/modules/analytics/config";
 import { db } from "@/modules/analytics/server/db";
+import { aliasesOf } from "@/modules/analytics/shared/link-url";
+import { quizPath } from "../config";
 import { deleteShortlink, listShortlinks, saveShortlink, setShortlinkEnabled, type Shortlink } from "@/modules/analytics/server/shortlinks";
 
 const host = (url: URL) => url.hostname.replace(/^www\./, "");
@@ -64,3 +66,34 @@ export async function deleteLinks(token: string) {
 }
 
 export const isQuizAddress = pointsTo;
+
+/**
+ * One address stops leading to the quiz and goes to another page. An alias becomes a link of
+ * its own so the rest stay; a link's own name takes its aliases with it.
+ */
+export async function unlinkAddress(token: string, name: string, destination: string) {
+  await table();
+  const link = (await quizLinks(token)).find((l) => l.slug === name || aliasesOf(l).includes(name));
+  if (!link) return;
+  const [held] = await db("SELECT link FROM quiz_paused_links WHERE token = ? AND link = ?", [token, link.created_at]);
+  const elsewhere = { destination, ios: "", android: "", enabled: held ? 1 : link.enabled };
+  if (link.slug === name) {
+    await saveShortlink({ ...link, ...elsewhere }, true);
+    await db("DELETE FROM quiz_paused_links WHERE token = ? AND link = ?", [token, link.created_at]);
+  } else {
+    await saveShortlink({ ...link, aliases: aliasesOf(link).filter((alias) => alias !== name).join(",") }, true);
+    await saveShortlink({ ...link, ...elsewhere, slug: name, aliases: "", created_at: new Date().toISOString() }, false);
+  }
+}
+
+/** An existing link starts leading to the quiz, paused with it if the quiz is paused. */
+export async function linkExisting(token: string, slug: string, quizEnabled: boolean) {
+  await table();
+  const link = (await listShortlinks()).find((l) => l.slug === slug);
+  if (!link) return;
+  await saveShortlink({ ...link, destination: `${quizPath(token)}/`, ios: "", android: "" }, true);
+  if (!quizEnabled && link.enabled) {
+    await db("INSERT INTO quiz_paused_links (token, link) VALUES (?, ?)", [token, link.created_at]);
+    await setShortlinkEnabled(link.slug, false);
+  }
+}

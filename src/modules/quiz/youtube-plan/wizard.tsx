@@ -90,7 +90,7 @@ export function Wizard({ token, initialLang, preview = false }: { token: string;
       return (
         <form onSubmit={(e) => { e.preventDefault(); submitAbout(); }}>
           {kicker(L("Paso 1 · Tus datos|Step 1 · Your details"))}
-          {title(<>{L("Agenda tu|Book your")} <span className="text-brand">{L("llamada estratégica.|strategy call.")}</span></>)}
+          {title(<>{L("Agenda tu|Book your")} <span className="text-brand">{L("llamada de descubrimiento.|discovery call.")}</span></>)}
           <label className="mt-6 block">{L("Nombre|Name")}<input {...bind("name")} required maxLength={100} autoComplete="given-name" className={field} /></label>
           <label className="mt-4 block">{L("Correo electrónico|Email")}<input {...bind("email")} type="email" required maxLength={254} autoComplete="email" placeholder={L("tu@correo.com|you@email.com")} className={field} /></label>
           <label className="mt-4 block">{L("Tu usuario de Instagram|Your Instagram handle")}<input {...bind("instagram")} required maxLength={80} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder={L("@tuusuario|@yourhandle")} className={field} /></label>
@@ -113,7 +113,7 @@ export function Wizard({ token, initialLang, preview = false }: { token: string;
               <a href={`/${lang}/privacy/`} target="_blank" className="underline underline-offset-4">{L("Privacidad|Privacy")}</a></span>
           </label>
           {problem}
-          <button type="submit" className="btn btn-brand mt-2 w-full cursor-pointer">{L("Agendar llamada estratégica|Book my strategy call")}</button>
+          <button type="submit" className="btn btn-brand mt-2 w-full cursor-pointer">{L("Agendar llamada de descubrimiento|Book my discovery call")}</button>
           <p className="mt-3 text-center text-sm text-muted">{L("Tus datos son confidenciales. No hacemos spam.|Your data is confidential. We don’t spam.")}</p>
         </form>
       );
@@ -180,7 +180,7 @@ export function Wizard({ token, initialLang, preview = false }: { token: string;
       )}
 
       {done ? (
-        <Booking lang={lang} answers={answers} />
+        <Booking lang={lang} answers={answers} preview={preview} />
       ) : (
         <main className="mx-auto max-w-2xl px-4 py-8">
           {index > 0 && <button type="button" className="mb-3 cursor-pointer text-base font-semibold text-muted hover:text-brand" onClick={() => { setError(""); setIndex(index - 1); }}>← {L("Atrás|Back")}</button>}

@@ -252,7 +252,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {profile ? (
         <ProfileView locale={locale} account={account} error={error} saved={Boolean(query.saved)} />
       ) : extra ? (
-        <extra.View locale={locale} canEdit={canEdit} />
+        <extra.View locale={locale} canEdit={canEdit} stats={{ zone, period: chosen, query, showIps, canSeeIps, showBots, eye, bot }} />
       ) : config ? (
         workspace ? <MembersView locale={locale} workspace={workspace} error={error} /> : (
           <>
