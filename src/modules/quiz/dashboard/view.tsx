@@ -5,7 +5,7 @@ import { CopyButton } from "@/modules/analytics/dashboard/qr";
 import { linkFolder, quizPath, type Locale } from "../config";
 import { listQuizzes, listResponses } from "../server/store";
 import { quizTypes } from "../types";
-import { labelOf } from "../youtube-plan/content";
+import { labelOf, questionNames } from "../youtube-plan/content";
 import { addQuiz, removeQuiz, removeResponse, toggleQuiz } from "./actions";
 import { ConfirmButton } from "./confirm-button";
 import { quizText } from "./text";
@@ -13,13 +13,6 @@ import { quizText } from "./text";
 const card = "rounded-2xl border border-navy/10 bg-white p-5 shadow-sm";
 const field = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2 text-base";
 const tool = "cursor-pointer rounded-md border border-navy/20 bg-white px-3 py-1.5 text-base hover:border-brand hover:text-brand";
-
-const questionNames: Record<string, [en: string, es: string]> = {
-  instagram: ["Instagram", "Instagram"], email: ["Email", "Correo"], country_code: ["Country code", "Código de país"], phone: ["Phone", "Teléfono"], youtube: ["YouTube", "YouTube"],
-  niche: ["Niche", "Nicho"], niche_other: ["Niche (other)", "Nicho (otro)"], stage: ["Where they are", "Dónde está"], billing: ["Charges by", "Cómo cobra"], clients: ["New clients a month", "Clientes nuevos al mes"],
-  sentence: ["Who they help", "A quién ayuda"], sentence_unknown: ["Does not know yet", "Aún no lo sabe"], topics: ["Has a topic list", "Lista de temas"], brake: ["What holds them back", "Qué le frena"],
-  revenue: ["Monthly revenue", "Facturación mensual"], clarity: ["Knows the problem", "Tiene claro el problema"], first_video: ["Next video", "Próximo vídeo"], goal_unit: ["Goal unit", "Unidad de la meta"], goal_number: ["Goal", "Meta"],
-};
 
 export async function QuizzesView({ locale, canEdit }: { locale: Locale; canEdit: boolean }) {
   const t = quizText[locale];

@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
   if (!valid) return reply(400);
 
   try {
-    await saveLead({ email, name, message, locale });
+    await saveLead({ email, name, note: `Website form (${locale})\nName: ${name}\n\n${message}` });
     await recordEvent(request.headers, "lead", { path: `/${locale}/`, lang: locale });
     return reply(200);
   } catch (error) {

@@ -16,5 +16,8 @@ It uses the database, sign-in, rate limit and confirmation window of `src/module
 Outside this folder it only needs `src/app/[lang]/q/[token]/page.tsx`, `src/app/api/quiz/` and its line in
 `src/modules/analytics/sections.ts`.
 
+With `BREVO_API_KEY` and `BREVO_LIST_ID` each answer also goes to Brevo: a contact with `QUIZ_*` attributes
+(created when missing) and a CRM note with all the answers.
+
 Environment: `YOUTUBE_API_KEY` (optional, YouTube Data API v3). Without it the report is built from the
 answers only. Booking calendar: `contact.booking` in `src/content/site.ts`.

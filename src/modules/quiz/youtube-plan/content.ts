@@ -46,3 +46,11 @@ export function labelOf(key: string, value: string, lang: Locale) {
   const found = options.find(([option]) => option === value);
   return found ? translator(lang)(found[1]) : value;
 }
+
+/** Short name of each answer, [English, Spanish]. */
+export const questionNames: Record<string, [en: string, es: string]> = {
+  instagram: ["Instagram", "Instagram"], email: ["Email", "Correo"], country_code: ["Country code", "Código de país"], phone: ["Phone", "Teléfono"], youtube: ["YouTube", "YouTube"],
+  niche: ["Niche", "Nicho"], niche_other: ["Niche (other)", "Nicho (otro)"], stage: ["Where they are", "Dónde está"], billing: ["Charges by", "Cómo cobra"], clients: ["New clients a month", "Clientes nuevos al mes"],
+  sentence: ["Who they help", "A quién ayuda"], sentence_unknown: ["Does not know yet", "Aún no lo sabe"], topics: ["Has a topic list", "Lista de temas"], brake: ["What holds them back", "Qué le frena"],
+  revenue: ["Monthly revenue", "Facturación mensual"], clarity: ["Knows the problem", "Tiene claro el problema"], first_video: ["Next video", "Próximo vídeo"], goal_unit: ["Goal unit", "Unidad de la meta"], goal_number: ["Goal", "Meta"],
+};
