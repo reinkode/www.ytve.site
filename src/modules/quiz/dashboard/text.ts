@@ -1,5 +1,9 @@
 export const quizText = {
   en: {
+    deleteStats: "Delete this quiz’s statistics", deleteAllStats: "Delete all quiz statistics",
+    deleteStatsQuestion: "Delete the visits and completions counted for “{name}”? Saved answers and Brevo contacts are kept. This cannot be undone.",
+    deleteAllStatsQuestion: "Delete the visits and completions counted for every quiz? Saved answers and Brevo contacts are kept. This cannot be undone.",
+    onlyQuiz: "Only the quiz statistics", onlyQuizHint: "The short links keep their clicks.", quizAndLinks: "Also the clicks of the linked short links", quizAndLinksHint: "They are cleared in Links too, including clicks from before the quiz existed:", deleteStatsButton: "Delete statistics",
     stats: "Quiz statistics", statsOf: "Statistics of “{name}”", allQuizzes: "All quizzes", byQuiz: "By quiz", quiz: "Quiz", linkClicks: "Link clicks", completed: "Completed",
     statsNote: "Visits are openings of the quiz pages; leads are completed quizzes. Previews and your own visits are not counted.",
     title: "Quizzes", intro: "New quizzes start paused: only you can see them, with Preview. Press play to open one to others, and share it with a short link or alias.",
@@ -21,6 +25,10 @@ export const quizText = {
     removeResponseQuestion: "Delete the answer from {name}? This cannot be undone.", cancel: "Cancel",
   },
   es: {
+    deleteStats: "Borrar estadísticas de este cuestionario", deleteAllStats: "Borrar estadísticas de todos los cuestionarios",
+    deleteStatsQuestion: "¿Borrar las visitas y completados contados de «{name}»? Las respuestas guardadas y los contactos de Brevo se conservan. No se puede deshacer.",
+    deleteAllStatsQuestion: "¿Borrar las visitas y completados contados de todos los cuestionarios? Las respuestas guardadas y los contactos de Brevo se conservan. No se puede deshacer.",
+    onlyQuiz: "Solo las estadísticas del cuestionario", onlyQuizHint: "Los enlaces cortos conservan sus clics.", quizAndLinks: "También los clics de sus enlaces cortos", quizAndLinksHint: "Se borran también en Links, incluidos los anteriores a la creación del cuestionario:", deleteStatsButton: "Borrar estadísticas",
     stats: "Estadísticas de cuestionarios", statsOf: "Estadísticas de «{name}»", allQuizzes: "Todos", byQuiz: "Por cuestionario", quiz: "Cuestionario", linkClicks: "Clics en enlaces", completed: "Completados",
     statsNote: "Las visitas son aperturas de las páginas de cuestionarios; los leads son cuestionarios completados. No cuentan las vistas previas ni tus propias visitas.",
     title: "Cuestionarios", intro: "Los cuestionarios nuevos empiezan en pausa: solo tú los ves, con la vista previa. Actívalo para abrirlo a otros y compártelo con un enlace corto o alias.",

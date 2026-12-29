@@ -214,12 +214,14 @@ export function LocalTime({ value }: { value: string }) {
 
 /** A choice kept in a cookie until the browser is closed. Off by default. */
 function Toggle({ cookie, on, label, children, maxAge }: { cookie: string; on: boolean; label: string; children: React.ReactNode; maxAge?: number }) {
+  // Only the data is asked for again: a reload would close whatever had been opened.
+  const router = useRouter();
   return (
     <button type="button" aria-pressed={on} aria-label={label} title={label}
       className="cursor-pointer rounded-md border-2 border-navy/30 p-1.5 aria-pressed:border-navy aria-pressed:bg-navy aria-pressed:text-white"
       onClick={() => {
         document.cookie = `${cookie}=${on ? "" : "1"}; path=/dashboard; samesite=strict${on ? "; max-age=0" : maxAge ? `; max-age=${maxAge}` : ""}`;
-        window.location.reload();
+        router.refresh();
       }}>
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
         {children}

@@ -1,4 +1,6 @@
 // The statistics of the quizzes alone, in the same shape as the general ones.
+import Link from "next/link";
+import Form from "next/form";
 import type { SectionStats } from "@/modules/analytics/sections";
 import { LocalTime, RememberPeriod } from "@/modules/analytics/dashboard/controls";
 import { AutoRefresh } from "@/modules/analytics/dashboard/links-ui";
@@ -14,6 +16,8 @@ import { dayIn } from "@/modules/analytics/shared/time";
 import { quizPath, type Locale } from "../config";
 import { linksTo } from "../server/links";
 import type { Quiz } from "../server/store";
+import { removeQuizStats } from "./actions";
+import { DeleteStatsButton } from "./confirm-button";
 import { quizText } from "./text";
 
 const card = "rounded-2xl border border-navy/10 bg-white p-5 shadow-sm";
@@ -21,10 +25,10 @@ const date = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2 
 const choice = "rounded-md border border-navy/20 bg-white px-3 py-2 aria-[current=page]:bg-navy aria-[current=page]:text-white";
 const percent = (part: number, whole: number) => (whole ? `${((part / whole) * 100).toFixed(1)}%` : "–");
 
-export async function QuizStats({ locale, quizzes, shortlinks, stats }: { locale: Locale; quizzes: Quiz[]; shortlinks: Shortlink[]; stats: SectionStats }) {
+export async function QuizStats({ locale, quizzes, shortlinks, stats, canEdit }: { canEdit: boolean; locale: Locale; quizzes: Quiz[]; shortlinks: Shortlink[]; stats: SectionStats }) {
   const t = quizText[locale];
   const s = text[locale];
-  const { zone, showIps, canSeeIps, showBots, eye, bot, query } = stats;
+  const { canPurge, zone, showIps, canSeeIps, showBots, eye, bot, query } = stats;
   const { live, days, custom, params: period } = stats.period;
   const local = dayIn(zone);
   const today = local(Date.now());
@@ -63,34 +67,43 @@ export async function QuizStats({ locale, quizzes, shortlinks, stats }: { locale
   };
   const active = [filter.param && `${filter.param}=${filter.value}`, filter.ip && `IP ${showIps ? filter.ip : "••••••"}`].filter(Boolean).join(" · ");
 
+  // The addresses whose clicks would go with the statistics, if that is asked for.
+  const linked = (selected ? [selected] : quizzes).flatMap((quiz) => linksTo(shortlinks, quiz.token)).map((link) => `/${link.slug}`);
+
   return (
     <section id="quiz-stats" aria-labelledby="quiz-stats-title" className="mt-10 border-t border-navy/10 pt-2">
       <AutoRefresh />
       <RememberPeriod value={new URLSearchParams(period).toString()} />
-      <h2 id="quiz-stats-title" className="mt-4 text-3xl font-bold">{selected ? t.statsOf.replace("{name}", () => selected.name) : t.stats}</h2>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="quiz-stats-title" className="text-3xl font-bold">{selected ? t.statsOf.replace("{name}", () => selected.name) : t.stats}</h2>
+        {canEdit && (selected || canPurge) && (
+          <DeleteStatsButton key={selected?.token ?? ""} action={removeQuizStats} token={selected?.token ?? ""} links={[...new Set(linked)]} className="cursor-pointer text-sm text-brand underline underline-offset-4"
+            t={{ label: selected ? t.deleteStats : t.deleteAllStats, question: selected ? t.deleteStatsQuestion.replace("{name}", () => selected.name) : t.deleteAllStatsQuestion, cancel: t.cancel, confirm: t.deleteStatsButton, only: t.onlyQuiz, onlyHint: t.onlyQuizHint, also: t.quizAndLinks, alsoHint: t.quizAndLinksHint }} />
+        )}
+      </div>
 
       <div className="mt-4 flex flex-wrap items-end gap-x-8 gap-y-3 rounded-2xl border border-navy/10 bg-white p-3 text-base shadow-sm">
         <nav aria-label={t.title} className="flex w-full flex-wrap gap-2">
-          <a href={href({ ...period, ...narrowed(filter) })} aria-current={selected ? undefined : "page"} className={choice}>{t.allQuizzes}</a>
-          {quizzes.map((quiz) => <a key={quiz.token} href={href({ ...period, ...narrowed(filter), quiz: quiz.token })} aria-current={quiz === selected ? "page" : undefined} className={choice}>{quiz.name}</a>)}
+          <Link prefetch={false} href={href({ ...period, ...narrowed(filter) })} aria-current={selected ? undefined : "page"} className={choice}>{t.allQuizzes}</Link>
+          {quizzes.map((quiz) => <Link prefetch={false} key={quiz.token} href={href({ ...period, ...narrowed(filter), quiz: quiz.token })} aria-current={quiz === selected ? "page" : undefined} className={choice}>{quiz.name}</Link>)}
         </nav>
         <nav className="flex flex-wrap gap-2">
-          <a href={periodHref({ live: "1" })} aria-current={live ? "page" : undefined}
+          <Link prefetch={false} href={periodHref({ live: "1" })} aria-current={live ? "page" : undefined}
             className="rounded-md border border-navy/20 bg-white px-3 py-2 font-semibold aria-[current=page]:bg-brand aria-[current=page]:text-white">
             {s.live}
-          </a>
+          </Link>
           {periodDays.map((d) => (
-            <a key={d} href={periodHref({ days: String(d) })} aria-current={!live && !custom && d === days ? "page" : undefined} className={choice}>
+            <Link prefetch={false} key={d} href={periodHref({ days: String(d) })} aria-current={!live && !custom && d === days ? "page" : undefined} className={choice}>
               {linksText[locale].last.replace("{days}", String(d))}
-            </a>
+            </Link>
           ))}
         </nav>
-        <form key={`${range.from}-${range.to}`} action="/dashboard/" method="get" className="flex flex-wrap items-end gap-2">
+        <Form key={`${range.from}-${range.to}`} action="/dashboard/" className="flex flex-wrap items-end gap-2">
           {Object.entries({ view: "quizzes", ...chosen, ...narrowed(filter) }).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
           <label>{s.from}<input type="date" name="from" required max={today} defaultValue={range.from} className={date} /></label>
           <label>{s.to}<input type="date" name="to" required max={today} defaultValue={range.to} className={date} /></label>
           <button type="submit" className="cursor-pointer rounded-md border-2 border-navy bg-navy px-4 py-2 text-white">{s.showRange}</button>
-        </form>
+        </Form>
       </div>
       {active && (
         <p className="mt-3 text-base">

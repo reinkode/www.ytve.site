@@ -9,6 +9,8 @@ import { QuizzesView } from "@/modules/quiz/dashboard/view";
 /** What a section needs to show statistics like the general ones. */
 export type SectionStats = {
   zone: string; period: Period; query: Record<string, string | undefined>;
+  /** May delete everything, not only one item. */
+  canPurge: boolean;
   showIps: boolean; canSeeIps: boolean; showBots: boolean; eye: React.ReactNode; bot: React.ReactNode;
 };
 

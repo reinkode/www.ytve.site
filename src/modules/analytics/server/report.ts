@@ -227,7 +227,9 @@ export type Erase = "site" | "links" | "all";
 
 /** Deletes every record of one address (in both languages). */
 export async function deleteAddress(path: string) {
-  await db("DELETE FROM robots WHERE path = ?", [path]);
+  for (const row of await db("SELECT DISTINCT path FROM robots")) {
+    if (normalizePath(String(row.path)) === path) await db("DELETE FROM robots WHERE path = ?", [String(row.path)]);
+  }
   const stored = await db("SELECT DISTINCT path FROM events");
   for (const row of stored) {
     if (normalizePath(String(row.path)) === path) await db("DELETE FROM events WHERE path = ?", [String(row.path)]);

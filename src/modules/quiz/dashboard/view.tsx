@@ -1,8 +1,10 @@
 // The quiz manager inside the dashboard: addresses, state and answers.
+import Link from "next/link";
 import { siteUrl } from "@/modules/analytics/config";
 import type { SectionStats } from "@/modules/analytics/sections";
 import { LocalTime } from "@/modules/analytics/dashboard/controls";
 import { Icon } from "@/modules/analytics/dashboard/icons";
+import { linksText } from "@/modules/analytics/dashboard/links-text";
 import { CopyButton } from "@/modules/analytics/dashboard/qr";
 import { listShortlinks } from "@/modules/analytics/server/shortlinks";
 import { aliasesOf, linkBase } from "@/modules/analytics/shared/link-url";
@@ -80,6 +82,9 @@ export async function QuizzesView({ locale, canEdit, stats }: { locale: Locale; 
                   <button type="submit" className={paused ? "btn btn-brand cursor-pointer" : tool}>{paused ? t.resume : t.pause}</button>
                 </form>
               ))}
+              <Link prefetch={false} className={`${tool} inline-flex items-center gap-1`} href={`/dashboard/?${new URLSearchParams({ view: "quizzes", ...stats.period.params, quiz: quiz.token })}#quiz-stats`}>
+                <Icon name="chart" className="size-4" />{linksText[locale].stats}
+              </Link>
               <a className={tool} href={`/dashboard/quiz/${quiz.token}/`} target="_blank" rel="noopener noreferrer">{t.open}</a>
               {canEdit && (
                 <DeleteQuizButton action={removeQuiz} token={quiz.token} links={names} fallback={unavailablePath} className={`${tool} text-brand`}
@@ -181,7 +186,7 @@ export async function QuizzesView({ locale, canEdit, stats }: { locale: Locale; 
         </details>
       )}
 
-      {quizzes.length > 0 && <QuizStats locale={locale} quizzes={quizzes} shortlinks={shortlinks} stats={stats} />}
+      {quizzes.length > 0 && <QuizStats canEdit={canEdit} locale={locale} quizzes={quizzes} shortlinks={shortlinks} stats={stats} />}
     </section>
   );
 }

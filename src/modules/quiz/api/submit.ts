@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
     await saveResponse(quiz.token, lang, answers);
     await recordEvent(request.headers, "lead", { path: quizPath(quiz.token), lang });
     // The answer is already saved here: a CRM failure is logged, not shown to the visitor.
-    await sendToCrm(quiz.name, lang, answers).catch((error) => console.error("Quiz CRM error:", error instanceof Error ? error.message : error));
+    await sendToCrm(quiz, lang, answers).catch((error) => console.error("Quiz CRM error:", error instanceof Error ? error.message : error));
     return reply(200);
   } catch (error) {
     console.error("Quiz error:", error instanceof Error ? error.message : error);

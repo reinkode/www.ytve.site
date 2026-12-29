@@ -1,3 +1,5 @@
+import Link from "next/link";
+import Form from "next/form";
 import type { Locale } from "../config";
 import { contextLinks, type Context } from "../server/context";
 import { listDomains } from "../server/domains";
@@ -75,25 +77,25 @@ export async function LinksView({ locale, params, showIps, canSeeIps, canEdit, c
 
       <div className="mt-6 flex flex-wrap items-end gap-x-8 gap-y-3 rounded-2xl border border-navy/10 bg-white p-3 text-base shadow-sm">
         <nav className="flex flex-wrap gap-2">
-          <a href={linksHref({ live: "1" })} aria-current={live ? "page" : undefined}
+          <Link prefetch={false} href={linksHref({ live: "1" })} aria-current={live ? "page" : undefined}
             className="rounded-md border border-navy/20 bg-white px-3 py-2 font-semibold aria-[current=page]:bg-brand aria-[current=page]:text-white">
             {s.live}
-          </a>
+          </Link>
           {periodDays.map((d) => (
-            <a key={d} href={linksHref({ days: String(d) })} aria-current={!live && !custom && d === days ? "page" : undefined}
+            <Link prefetch={false} key={d} href={linksHref({ days: String(d) })} aria-current={!live && !custom && d === days ? "page" : undefined}
               className="rounded-md border border-navy/20 bg-white px-3 py-2 aria-[current=page]:bg-navy aria-[current=page]:text-white">
               {t.last.replace("{days}", String(d))}
-            </a>
+            </Link>
           ))}
         </nav>
-        <form key={`${range.from}-${range.to}`} action="/dashboard/" method="get" className="flex flex-wrap items-end gap-2">
+        <Form key={`${range.from}-${range.to}`} action="/dashboard/" className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="view" value="links" />
           {selected && <input type="hidden" name="link" value={selected} />}
           {Object.entries(narrowed(filter)).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
           <label>{s.from}<input type="date" name="from" required max={today} defaultValue={range.from} className={date} /></label>
           <label>{s.to}<input type="date" name="to" required max={today} defaultValue={range.to} className={date} /></label>
           <button type="submit" className="cursor-pointer rounded-md border-2 border-navy bg-navy px-4 py-2 text-white">{s.showRange}</button>
-        </form>
+        </Form>
       </div>
 
       <h2 id="link-stats" className="mt-8 text-3xl font-bold">

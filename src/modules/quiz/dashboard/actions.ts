@@ -1,10 +1,11 @@
 "use server";
 import { redirect } from "next/navigation";
-import { allows, currentContext } from "@/modules/analytics/server/context";
-import { isDestination } from "@/modules/analytics/server/shortlinks";
-import { unavailablePath } from "../config";
-import { deleteLinks, isQuizAddress, linkExisting, pauseLinks, unlinkAddress, redirectLinks, resumeLinks } from "../server/links";
-import { createQuiz, deleteQuiz, deleteResponse, findQuiz, renameQuiz, setQuizEnabled } from "../server/store";
+import { allows, allowsGenerally, currentContext } from "@/modules/analytics/server/context";
+import { deleteAddress } from "@/modules/analytics/server/report";
+import { isDestination, listShortlinks, resetShortlink } from "@/modules/analytics/server/shortlinks";
+import { quizPath, unavailablePath } from "../config";
+import { deleteLinks, isQuizAddress, linkExisting, pauseLinks, unlinkAddress, redirectLinks, resumeLinks, linksTo } from "../server/links";
+import { createQuiz, deleteQuiz, deleteResponse, findQuiz, listQuizzes, renameQuiz, setQuizEnabled } from "../server/store";
 import { quizTypes } from "../types";
 
 const back = "/dashboard/?view=quizzes";
@@ -13,6 +14,7 @@ const back = "/dashboard/?view=quizzes";
 async function editor() {
   const context = await currentContext();
   if (!context || context.workspace || !allows(context, "edit")) redirect("/dashboard/");
+  return context;
 }
 
 const value = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
@@ -69,6 +71,21 @@ export async function removeQuiz(form: FormData) {
   }
   await deleteQuiz(token);
   redirect(back);
+}
+
+/** Forgets what was counted for one quiz, or for all of them. Answers are not statistics and stay. */
+export async function removeQuizStats(form: FormData) {
+  const context = await editor();
+  const token = value(form, "token");
+  if (!allowsGenerally(context, token ? "edit" : "purge")) redirect(back);
+  const quizzes = (await listQuizzes()).filter((quiz) => !token || quiz.token === token);
+  const shortlinks = await listShortlinks();
+  for (const quiz of quizzes) {
+    await deleteAddress(quizPath(quiz.token));
+    // The clicks on its links are shown in Links too: deleted only when asked for.
+    if (value(form, "links") === "delete") for (const link of linksTo(shortlinks, quiz.token)) await resetShortlink(link.slug);
+  }
+  redirect(`${back}${token && `&quiz=${encodeURIComponent(token)}`}#quiz-stats`);
 }
 
 export async function removeResponse(form: FormData) {

@@ -1,3 +1,5 @@
+import Link from "next/link";
+import Form from "next/form";
 import { isPasswordConfigured } from "../server/auth";
 import { allows, allowsGenerally, contextLinks, currentContext } from "../server/context";
 import { cookies, headers } from "next/headers";
@@ -221,23 +223,23 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {onStats && (
       <div className="mt-4 flex flex-wrap items-end gap-x-8 gap-y-3 rounded-2xl border border-navy/10 bg-white p-3 text-base shadow-sm">
         <nav className="flex flex-wrap gap-2">
-          <a href={liveHref} aria-current={!stats && !accessLog && !linksPage ? "page" : undefined}
+          <Link prefetch={false} href={liveHref} aria-current={!stats && !accessLog && !linksPage ? "page" : undefined}
             className="rounded-md border border-navy/20 bg-white px-3 py-2 font-semibold aria-[current=page]:bg-brand aria-[current=page]:text-white">
             {t.live}
-          </a>
+          </Link>
           {periodDays.map((r) => (
-            <a key={r} href={link(filter, { days: String(r) })} aria-current={stats && !custom && r === days ? "page" : undefined}
+            <Link prefetch={false} key={r} href={link(filter, { days: String(r) })} aria-current={stats && !custom && r === days ? "page" : undefined}
               className="rounded-md border border-navy/20 bg-white px-3 py-2 aria-[current=page]:bg-navy aria-[current=page]:text-white">
               {t.range.replace("{days}", String(r))}
-            </a>
+            </Link>
           ))}
         </nav>
-        <form key={`${range.from}-${range.to}`} action="/dashboard/" method="get" className="flex flex-wrap items-end gap-2">
+        <Form key={`${range.from}-${range.to}`} action="/dashboard/" className="flex flex-wrap items-end gap-2">
           {hidden(Object.fromEntries(filterQuery))}
           <label>{t.from}<input type="date" name="from" required max={today} defaultValue={range.from} className={field} /></label>
           <label>{t.to}<input type="date" name="to" required max={today} defaultValue={range.to} className={field} /></label>
           <button type="submit" className="cursor-pointer rounded-md border-2 border-navy bg-navy px-4 py-2 text-white">{t.showRange}</button>
-        </form>
+        </Form>
           <form action="/dashboard/" method="get" className="flex grow flex-wrap items-end gap-2">
             {stats && hidden(period)}
             <label className="min-w-40 grow">{t.filterAddress}
@@ -252,7 +254,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {profile ? (
         <ProfileView locale={locale} account={account} error={error} saved={Boolean(query.saved)} />
       ) : extra ? (
-        <extra.View locale={locale} canEdit={canEdit} stats={{ zone, period: chosen, query, showIps, canSeeIps, showBots, eye, bot }} />
+        <extra.View locale={locale} canEdit={canEdit} stats={{ canPurge: allowsGenerally(context, "purge"), zone, period: chosen, query, showIps, canSeeIps, showBots, eye, bot }} />
       ) : config ? (
         workspace ? <MembersView locale={locale} workspace={workspace} error={error} /> : (
           <>
