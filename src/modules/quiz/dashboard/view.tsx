@@ -3,7 +3,7 @@ import { siteUrl } from "@/modules/analytics/config";
 import { LocalTime } from "@/modules/analytics/dashboard/controls";
 import { CopyButton } from "@/modules/analytics/dashboard/qr";
 import { listShortlinks } from "@/modules/analytics/server/shortlinks";
-import { aliasesOf } from "@/modules/analytics/shared/link-url";
+import { aliasesOf, linkBase } from "@/modules/analytics/shared/link-url";
 import { linkFolder, quizPath, unavailablePath, type Locale } from "../config";
 import { linksTo } from "../server/links";
 import { listQuizzes, listResponses } from "../server/store";
@@ -61,10 +61,10 @@ export async function QuizzesView({ locale, canEdit }: { locale: Locale; canEdit
                 <ul className="mt-1 space-y-1">
                   {linked.map((l) => [l.slug, ...aliasesOf(l)].map((name, i) => (
                     <li key={name} className="flex flex-wrap items-center gap-2">
-                      <span className="break-all">{siteUrl}/{name}</span>
+                      <span className="break-all">{linkBase(l.domain)}/{name}</span>
                       {i > 0 && <span className="text-sm text-muted">{t.alias}</span>}
                       {!l.enabled && <span className="rounded-full bg-mist px-2 text-sm text-muted">{t.paused}</span>}
-                      <CopyButton value={`${siteUrl}/${name}`} label={t.copy} done={t.copied} />
+                      <CopyButton value={`${linkBase(l.domain)}/${name}`} label={t.copy} done={t.copied} />
                     </li>
                   )))}
                 </ul>

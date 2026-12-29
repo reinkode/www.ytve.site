@@ -12,6 +12,7 @@ import { clientIp, createLimiter } from "../server/rate-limit";
 import { deleteAddress, deleteStatistics } from "../server/report";
 import { deleteShortlink, resetShortlink, setShortlinkEnabled, findByAddress, renameShortlink, isDestination, isReserved, isSlug, randomSlug, redirectTypes, saveShortlink } from "../server/shortlinks";
 import { aliasesOf, maxAliases } from "../shared/link-url";
+import { addDomain, cleanDomain, listDomains, removeDomain } from "../server/domains";
 
 const tooManyFromIp = createLimiter(5, 15 * 60 * 1000);
 // The IP header can be forged, so failed attempts are also capped globally.
@@ -94,10 +95,12 @@ export async function saveLink(form: FormData) {
     if (other && other.slug !== old?.slug) redirect(back("taken"));
   }
   const status = Number(field("status"));
+  const domain = field("domain", 253);
+  const known = await listDomains();
   if (old && slug !== old.slug) await renameShortlink(old.slug, slug);
   await saveShortlink(
     {
-      ...addresses, slug, aliases: aliases.join(","), workspace: old?.workspace ?? context.workspace?.id ?? "", title: field("title", 150), folder: field("folder", 80),
+      ...addresses, slug, domain: known.includes(domain) ? domain : "", aliases: aliases.join(","), workspace: old?.workspace ?? context.workspace?.id ?? "", title: field("title", 150), folder: field("folder", 80),
       tags: [...new Set(field("tags", 300).split(",").map((tag) => tag.trim().toLowerCase().slice(0, 30)).filter(Boolean))].slice(0, 10).join(","),
       params: cleanParams(field("params", 4000)),
       source: field("source"), medium: field("medium"), campaign: field("campaign"), term: field("term"), content: field("content"),
@@ -110,6 +113,26 @@ export async function saveLink(form: FormData) {
     },
     Boolean(old),
   );
+  redirect("/dashboard/?view=links");
+}
+
+/** Domains serve the whole website's links: they are handled outside any workspace. */
+async function domainEditor() {
+  const context = await currentContext();
+  if (!context || context.workspace || !allowsGenerally(context, "edit")) redirect("/dashboard/?view=links");
+}
+
+export async function saveDomain(form: FormData) {
+  await domainEditor();
+  const name = cleanDomain(String(form.get("domain") ?? "").slice(0, 300));
+  if (!name) redirect("/dashboard/?view=links&error=domain");
+  await addDomain(name);
+  redirect("/dashboard/?view=links");
+}
+
+export async function dropDomain(form: FormData) {
+  await domainEditor();
+  await removeDomain(String(form.get("domain") ?? ""));
   redirect("/dashboard/?view=links");
 }
 

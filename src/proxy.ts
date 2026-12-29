@@ -4,7 +4,7 @@ import { isLocale, localeCookie, matchLocale } from "@/i18n/config";
 import { normalizePath } from "@/modules/analytics/server/address";
 import { recordEvent } from "@/modules/analytics/server/analytics";
 import { recordRobot } from "@/modules/analytics/server/robots";
-import { shortlinkRedirect } from "@/modules/analytics/server/redirect";
+import { externalRedirect, shortlinkRedirect } from "@/modules/analytics/server/redirect";
 
 const outbound: Record<string, string> = { "/youtube": site.channel, "/subscribe": site.subscribe };
 const sections = ["/method", "/videos", "/services", "/about"];
@@ -19,6 +19,15 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
     event.waitUntil(recordRobot(request.headers, pathname, search));
     return;
   }
+
+  const parts = pathname.split("/").filter(Boolean);
+  if (parts.length === 1) {
+    const redirect = await shortlinkRedirect(request, event, parts[0].toLowerCase());
+    if (redirect) return redirect;
+  }
+  // An added domain serves short links and nothing else.
+  const elsewhere = await externalRedirect(request);
+  if (elsewhere) return elsewhere;
 
   // These leave the site, so the visit has to be counted here.
   if (outbound[path]) {
@@ -43,12 +52,6 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
     const url = request.nextUrl.clone();
     url.pathname = `/${first}/`;
     return NextResponse.rewrite(url);
-  }
-
-  const parts = pathname.split("/").filter(Boolean);
-  if (parts.length === 1) {
-    const redirect = await shortlinkRedirect(request, event, parts[0].toLowerCase());
-    if (redirect) return redirect;
   }
 
   const saved = request.cookies.get(localeCookie)?.value;

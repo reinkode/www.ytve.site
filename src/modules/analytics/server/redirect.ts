@@ -5,6 +5,7 @@ import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server
 import { siteUrl } from "../config";
 import { recordEvent } from "./analytics";
 import { isDatabaseConfigured } from "./db";
+import { requestDomain } from "./domains";
 import { recordRobot } from "./robots";
 import { findByAddress, isExpired, isReserved, isSlug, targetUrl } from "./shortlinks";
 
@@ -37,7 +38,8 @@ export async function shortlinkRedirect(request: NextRequest, event: NextFetchEv
           tracked.searchParams.set(clidParam, clid);
           target = tracked.toString();
         }
-        event.waitUntil(recordEvent(request.headers, "click", { path: `/${link.slug}`, slug: link.slug, referrer, query, clid }));
+        const domain = await requestDomain(request.headers);
+        event.waitUntil(recordEvent(request.headers, "click", { path: `/${link.slug}`, slug: link.slug, referrer, query, clid, domain }));
       }
     }
     // Aliases are counted as the link itself.
@@ -47,5 +49,19 @@ export async function shortlinkRedirect(request: NextRequest, event: NextFetchEv
     return response;
   } catch (error) {
     console.error("Short link error:", error instanceof Error ? error.message : error);
+  }
+}
+
+/** What an added domain answers to anything that is not a short link: the same address on the website. */
+export async function externalRedirect(request: NextRequest) {
+  if (!isDatabaseConfigured()) return;
+  try {
+    if (!(await requestDomain(request.headers))) return;
+    const { pathname, search } = request.nextUrl;
+    const response = NextResponse.redirect(new URL(`${pathname}${search}`, siteUrl), 302);
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  } catch (error) {
+    console.error("Domain error:", error instanceof Error ? error.message : error);
   }
 }

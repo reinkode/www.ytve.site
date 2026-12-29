@@ -3,6 +3,7 @@ import { isHostingRobot, normalizePath, type Params } from "./address";
 import { inPaths } from "../shared/paths";
 import { shiftDay } from "../shared/time";
 import { db, type Row } from "./db";
+import { siteHost } from "../config";
 
 const LIMIT = 50_000;
 
@@ -205,6 +206,7 @@ export async function getReport(range: Range, local: Local, filter: Filter = {},
       return { day, views: onDay.length, visitors: new Set(onDay.map((row) => row.visitor)).size };
     }),
     addresses,
+    domains: ranking(views.map((row) => String(row.domain || siteHost))),
     utm: utmKeys.map(paramCard),
     otherParams: otherKeys.map(({ label }) => paramCard(label)),
     ips: ranking(views.map((row) => String(row.ip ?? "")), 50),
@@ -268,8 +270,8 @@ export async function getLinkReport(range: Range, local: Local, slugs: string[],
     .filter((bot) => wanted.has(bot.slug));
   const utmOf = (row: Row) => String(paramsOf(row).utm_source ?? "");
   const stream = [
-    ...chosen.map((row) => ({ slug: String(row.slug), at: String(row.created_at), robot: "", ip: String(row.ip ?? ""), referrer: String(row.referrer ?? ""), utm: utmOf(row), browser: String(row.browser), device: String(row.device) })),
-    ...bots.map(({ row, slug }) => ({ slug, at: String(row.created_at), robot: String(row.name), ip: String(row.ip ?? ""), referrer: "", utm: "", browser: "", device: "" })),
+    ...chosen.map((row) => ({ slug: String(row.slug), at: String(row.created_at), robot: "", domain: String(row.domain ?? ""), ip: String(row.ip ?? ""), referrer: String(row.referrer ?? ""), utm: utmOf(row), browser: String(row.browser), device: String(row.device) })),
+    ...bots.map(({ row, slug }) => ({ slug, at: String(row.created_at), robot: String(row.name), domain: "", ip: String(row.ip ?? ""), referrer: "", utm: "", browser: "", device: "" })),
   ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 500);
 
   // A conversion is a goal reached on this site by someone who clicked a link earlier that day.

@@ -7,7 +7,7 @@ import { aliasesOf, targetUrl, utmFields } from "../shared/link-url";
 export { targetUrl, utmFields };
 export const redirectTypes = [302, 301, 307] as const;
 
-export type Shortlink = Record<"slug" | "title" | "destination" | "ios" | "android" | "fallback" | "expires" | "created_at" | "folder" | "tags" | "params" | "workspace" | "aliases" | (typeof utmFields)[number], string> & {
+export type Shortlink = Record<"slug" | "title" | "destination" | "ios" | "android" | "fallback" | "expires" | "created_at" | "folder" | "tags" | "params" | "workspace" | "aliases" | "domain" | (typeof utmFields)[number], string> & {
   max_clicks: number;
   status: number;
   enabled: number;
@@ -41,7 +41,7 @@ export async function findShortlink(slug: string) {
   return row ? parse(row) : undefined;
 }
 
-const columns = ["slug", "title", "destination", "ios", "android", "fallback", ...utmFields, "expires", "max_clicks", "status", "enabled", "created_at", "folder", "tags", "params", "workspace", "track", "aliases"] as const;
+const columns = ["slug", "title", "destination", "ios", "android", "fallback", ...utmFields, "expires", "max_clicks", "status", "enabled", "created_at", "folder", "tags", "params", "workspace", "track", "aliases", "domain"] as const;
 
 /** The link that answers to this name, whether it is its own or an alias. */
 export async function findByAddress(name: string) {

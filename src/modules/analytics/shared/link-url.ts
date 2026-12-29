@@ -27,6 +27,9 @@ export function targetUrl(link: LinkTarget, userAgent = "", search = "") {
   return url.toString();
 }
 
+/** What goes before the short name: the link's own domain, or the website's. */
+export const linkBase = (domain?: string) => (domain ? `https://${domain}` : siteUrl);
+
 /** The other names that answer like the link's own one, stored comma separated. */
 export const aliasesOf = (link: { aliases?: string }) => (link.aliases ? link.aliases.split(",") : []);
 export const maxAliases = 20;

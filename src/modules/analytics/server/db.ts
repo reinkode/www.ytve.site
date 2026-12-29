@@ -65,6 +65,10 @@ async function connect(): Promise<Query> {
   await query("ALTER TABLE shortlinks ADD COLUMN aliases VARCHAR(1400) NOT NULL DEFAULT ''").catch(() => {});
   for (const column of ["folder VARCHAR(80)", "tags VARCHAR(300)", "params VARCHAR(1000)"])
     await query(`ALTER TABLE shortlinks ADD COLUMN ${column} NOT NULL DEFAULT ''`).catch(() => {});
+  // Other domains that serve the short links; a link may prefer one, and a click keeps the one it came through.
+  await query("CREATE TABLE IF NOT EXISTS domains (name VARCHAR(253) PRIMARY KEY, created_at VARCHAR(24) NOT NULL)");
+  await query("ALTER TABLE shortlinks ADD COLUMN domain VARCHAR(253) NOT NULL DEFAULT ''").catch(() => {});
+  await query("ALTER TABLE events ADD COLUMN domain VARCHAR(253) NOT NULL DEFAULT ''").catch(() => {});
   return query;
 }
 

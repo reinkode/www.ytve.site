@@ -8,7 +8,7 @@ import { Icon, ValueIcon } from "./icons";
 import { linksText } from "./links-text";
 import { Hint } from "./links-ui";
 
-export type StreamRow = { slug: string; at: string; robot: string; country: string; flag: string; referrer: string; utm: string; browser: string; device: string; ip: string };
+export type StreamRow = { domain: string; slug: string; at: string; robot: string; country: string; flag: string; referrer: string; utm: string; browser: string; device: string; ip: string };
 export type ConversionRow = { slug: string; at: string; type: string; country: string; flag: string; utm: string; goal: string; value: string };
 
 const card = "relative mt-4 rounded-2xl border border-navy/10 bg-white p-5 shadow-sm";
@@ -39,7 +39,7 @@ export function ClickStream({ locale, rows, showIps, showBots, actions }: { loca
   const columns = [t.link, t.when, t.visitor, t.country, t.referrer, "utm_source", t.browser, t.device, ...(showIps ? ["IP"] : [])];
 
   const download = () => {
-    const lines = [columns, ...shown.map((r) => [`/${r.slug}`, new Date(r.at).toLocaleString(), r.robot || t.human, r.country, r.referrer, r.utm, r.browser, r.device, ...(showIps ? [r.ip] : [])])];
+    const lines = [columns, ...shown.map((r) => [`${r.domain || siteHost}/${r.slug}`, new Date(r.at).toLocaleString(), r.robot || t.human, r.country, r.referrer, r.utm, r.browser, r.device, ...(showIps ? [r.ip] : [])])];
     const url = URL.createObjectURL(new Blob(["\ufeff" + lines.map((line) => line.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
     Object.assign(document.createElement("a"), { href: url, download: "clicks.csv" }).click();
     URL.revokeObjectURL(url);
@@ -76,7 +76,7 @@ export function ClickStream({ locale, rows, showIps, showBots, actions }: { loca
             <tbody>
               {shown.slice(0, limit).map((r, index) => (
                 <tr key={`${r.at}-${index}`} className="border-t border-navy/10">
-                  <td className="py-2 pr-3 font-semibold">{siteHost.replace(/^www\./, "")}/{r.slug}</td>
+                  <td className="py-2 pr-3 font-semibold">{(r.domain || siteHost).replace(/^www\./, "")}/{r.slug}</td>
                   <td className="pr-3 whitespace-nowrap"><LocalTime value={r.at} /></td>
                   <td className="pr-3">{r.robot ? <span className="font-semibold text-[#b45309]"><ValueIcon kind="robot" value={r.robot} />Bot · {r.robot}</span> : t.human}</td>
                   <td className="pr-3"><Country country={r.country} flag={r.flag} /></td>

@@ -85,9 +85,10 @@ function Minutes({ data, note }: { data: number[]; note: string }) {
   );
 }
 
-export function ReportView({ locale, report, locations, showIps, showBots, eye, bot, filter, href, canDelete = false, links = false, live = false, note, children }: Shared & {
+export function ReportView({ locale, report, locations, showIps, showBots, eye, bot, filter, href, canDelete = false, domains, links = false, live = false, note, children }: Shared & {
   locations: Awaited<ReturnType<typeof locate>>;
   filter: Filter;
+  domains?: Report["domains"];
   /** The same view narrowed to a filter. */
   href: (filter: Filter) => string;
   canDelete?: boolean;
@@ -108,6 +109,8 @@ export function ReportView({ locale, report, locations, showIps, showBots, eye, 
   const allVisits = totals.views + report.robots.views;
   const byParam = (key: string) => (label: string) => href({ ...filter, param: key, value: label });
   const rankings = [
+    // Only for short links, and only once there is more than the website's own domain.
+    ...(domains ? [[linksText[locale].domainsCard, domains, { title: linksText[locale].domainsCard, rows: [[headings[locale][0], linksText[locale].domainsTip]] } as Tip, undefined] as const] : []),
     [t.sources, report.sources, tip("sources", t.sources), "source"], [t.referrers, report.referrers, tip("referrers", t.referrers), "source"], [t.leadSources, report.leadSources, tip("leadSources", t.leadSources), "source"],
     [t.devices, report.devices, tip("devices", t.devices), "device"], [t.browsers, report.browsers, tip("browsers", t.browsers), "browser"], [t.languages, withFlags(report.languages, locale), tip("languages", t.languages), "language"],
     // A click on a short link opens no page of this website, so it has no page language.

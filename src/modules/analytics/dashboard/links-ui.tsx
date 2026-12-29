@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { siteHost, siteUrl } from "../config";
+import { linkBase } from "../shared/link-url";
 import { snippets } from "../shared/conversion";
 import { aliasesOf, maxAliases } from "../shared/link-url";
 import { flushSync } from "react-dom";
@@ -90,7 +91,7 @@ function suggestions(title: string, destination: string) {
   return [...new Set([words.slice(0, 2).join("-"), words.slice(-2).join("-"), words.find((w) => w.length > 4) ?? ""])].filter(Boolean).map((w) => w.slice(0, 30));
 }
 
-export function LinkForm({ locale, editing, template, folders, tags, cancel }: { locale: Locale; editing?: Shortlink; template?: Shortlink; folders: string[]; tags: string[]; cancel: string }) {
+export function LinkForm({ locale, editing, template, folders, tags, cancel, domains }: { domains: string[]; locale: Locale; editing?: Shortlink; template?: Shortlink; folders: string[]; tags: string[]; cancel: string }) {
   const t = linksText[locale];
   const from = editing ?? template;
   const [values, setValues] = useState<Record<string, string>>(() => ({
@@ -100,6 +101,8 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel }: {
     status: String(from?.status ?? 302),
     ...Object.fromEntries(utmFields.map((f) => [f, from?.[f] ?? ""])),
   }));
+  const [domain, setDomain] = useState(from?.domain ?? "");
+  const host = domain || siteHost;
   const [section, setSection] = useState<(typeof sections)[number]>("basic");
   const [chosen, setChosen] = useState<string[]>(() => from?.tags.split(",").filter(Boolean) ?? []);
   const [draft, setDraft] = useState("");
@@ -220,15 +223,23 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel }: {
       </div>
 
       <div className={panel("basic")}>
+        {domains.length > 0 && (
+          <Field id="link-domain" label={t.domain} hint={t.help.domain} wide>
+            <select id="link-domain" name="domain" className={field} value={domain} onChange={(event) => setDomain(event.target.value)}>
+              <option value="">{siteHost}</option>
+              {domains.map((name) => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </Field>
+        )}
         <Field id="link-slug" label={t.slug} hint={t.help.slug} wide>
           <span className="mt-1 flex items-stretch overflow-hidden rounded-md border-2 border-navy/20 bg-white focus-within:border-brand">
-            <span className="flex items-center border-r border-navy/20 bg-mist px-3 text-muted">{siteHost}/</span>
+            <span className="flex items-center border-r border-navy/20 bg-mist px-3 text-muted">{host}/</span>
             <input {...bind("slug")} className="min-w-0 flex-1 px-3 py-2 outline-none " placeholder="oferta" maxLength={64} />
           </span>
           {aliases.map((alias, index) => (
             <span key={index} className="rise mt-2 flex items-stretch overflow-hidden rounded-md border-2 border-[#6d28d9]/40 bg-white focus-within:border-[#6d28d9]">
               <span className="flex items-center bg-[#6d28d9] px-3 text-sm font-semibold text-white">alias</span>
-              <span className="flex items-center border-r border-navy/20 bg-mist px-3 text-muted max-sm:hidden">{siteHost}/</span>
+              <span className="flex items-center border-r border-navy/20 bg-mist px-3 text-muted max-sm:hidden">{host}/</span>
               <input name="alias" value={alias} autoFocus={!alias} maxLength={64} aria-label={`Alias ${index + 1}`} className="min-w-0 flex-1 px-3 py-2 outline-none"
                 onChange={(event) => setAliases((list) => list.map((old, i) => (i === index ? event.target.value : old)))}
                 onKeyDown={(event) => {
@@ -534,7 +545,7 @@ export function LinkList({ locale, links, base, open, selected, canEdit }: { loc
 
       <ul className="mt-4 grid grid-cols-1 gap-3">
         {shown.map((link) => {
-          const short = `${siteUrl}/${link.slug}`;
+          const short = `${linkBase(link.domain)}/${link.slug}`;
           return (
             <li key={link.slug} aria-current={link.slug === selected ? "true" : undefined}
               onClick={(event) => !(event.target as Element).closest("a,button,input,select,label,form,dialog,details") && router.push(statsOf(link.slug))}
@@ -547,7 +558,7 @@ export function LinkList({ locale, links, base, open, selected, canEdit }: { loc
                   <span title={t.help.copy} className="shrink-0 text-sm">
                     <CopyButton value={short} label={<><Icon name="copy" /><span className="sr-only">{t.copy}</span></>} done={<><Icon name="check" className="size-4 text-[#006300]" /><span className="sr-only">{t.copied}</span></>} />
                   </span>
-                  <a href={stateOf(link) === "active" ? short : link.target} target="_blank" rel="noopener noreferrer" title={t.help.test} aria-label={t.help.test} className={`shrink-0 ${square}`}
+                  <a href={stateOf(link) === "active" ? `${siteUrl}/${link.slug}` : link.target} target="_blank" rel="noopener noreferrer" title={t.help.test} aria-label={t.help.test} className={`shrink-0 ${square}`}
                     onClick={() => skipNextClick(link.slug)} onAuxClick={() => skipNextClick(link.slug)} onContextMenu={() => skipNextClick(link.slug)}>
                     <Label icon="direct" move="group-hover/act:-translate-y-0.5 group-hover/act:translate-x-0.5">{null}</Label>
                   </a>
@@ -566,13 +577,14 @@ export function LinkList({ locale, links, base, open, selected, canEdit }: { loc
                         <li key={alias} className="flex flex-wrap items-center gap-2">
                           <span className="rounded-full bg-[#6d28d9] px-2 text-xs font-semibold text-white">alias</span>
                           <span className="break-all font-semibold">/{alias}</span>
-                          <CopyButton value={`${siteUrl}/${alias}`} label={<><Icon name="copy" /><span className="sr-only">{t.copy}</span></>} done={<><Icon name="check" className="size-4 text-[#006300]" /><span className="sr-only">{t.copied}</span></>} />
+                          <CopyButton value={`${linkBase(link.domain)}/${alias}`} label={<><Icon name="copy" /><span className="sr-only">{t.copy}</span></>} done={<><Icon name="check" className="size-4 text-[#006300]" /><span className="sr-only">{t.copied}</span></>} />
                         </li>
                       ))}
                     </ul>
                   </details>
                 )}
                 <p className="mt-2 flex flex-wrap gap-2">
+                  {link.domain && <span className="rounded-full border border-navy/20 px-3 py-1 text-sm">🌐 {link.domain}</span>}
                   {link.space && <span className="rounded-full bg-navy px-3 py-1 text-sm text-white">{link.space}</span>}
                   {link.folder && <button type="button" title={t.help.folders} className={chip} onClick={() => setFolder(link.folder)}>📁 {link.folder}</button>}
                   {tagsOf(link).map((value) => <button type="button" key={value} title={t.help.tagFilter} className={chip} onClick={() => setTag(value)}># {value}</button>)}
@@ -616,8 +628,8 @@ export function LinkList({ locale, links, base, open, selected, canEdit }: { loc
 }
 
 /** The collapsed list of links and, on request, the form to create or change one. */
-export function LinkManager({ locale, links, base, editing, template, folders, tags, failed, selected, canEdit, children }: {
-  children: ReactNode;
+export function LinkManager({ domains, locale, links, base, editing, template, folders, tags, failed, selected, canEdit, children }: {
+  children: ReactNode; domains: string[];
   locale: Locale; links: LinkItem[]; base: string; editing?: Shortlink; template?: Shortlink; folders: string[]; tags: string[]; failed: boolean; selected?: string; canEdit: boolean;
 }) {
   const t = linksText[locale];
@@ -657,7 +669,7 @@ export function LinkManager({ locale, links, base, editing, template, folders, t
       {canEdit && formOpen && (
         <section id="link-form" className="rise relative mt-3 rounded-2xl border border-navy/10 bg-white p-5 shadow-sm">
           <h2 className="flex items-center gap-2 text-2xl font-bold"><Icon name={editing ? "edit" : "plus"} className="size-5 text-brand" />{editing ? `${t.edit} /${editing.slug}` : t.create}</h2>
-          <LinkForm key={subject} template={template} locale={locale} editing={editing} cancel={base} folders={folders} tags={tags} />
+          <LinkForm domains={domains} key={subject} template={template} locale={locale} editing={editing} cancel={base} folders={folders} tags={tags} />
         </section>
       )}
       {!(canEdit && formOpen) && children}

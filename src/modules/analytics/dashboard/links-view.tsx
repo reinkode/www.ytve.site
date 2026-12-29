@@ -1,5 +1,7 @@
 import type { Locale } from "../config";
-import { contextLinks, type Context } from "../server/context";
+import { allowsGenerally, contextLinks, type Context } from "../server/context";
+import { listDomains } from "../server/domains";
+import { Domains } from "./domains";
 import { locate, placeLookup } from "../server/geo";
 import { getLinkReport, getReport, lastDays, type Filter } from "../server/report";
 import { isExpired, targetUrl, type Shortlink } from "../server/shortlinks";
@@ -20,13 +22,14 @@ export async function LinksView({ locale, params, showIps, canSeeIps, canEdit, c
   const today = local(Date.now());
   const range = custom ?? lastDays(live ? 2 : days, today);
   const links = await contextLinks(context);
+  const domains = await listDomains();
   // In the general view each link says which business it belongs to.
   const space = (id: string) => (context.workspace ? "" : (context.choices.find((w) => w.id === id)?.name ?? ""));
   const selected = links.find((l) => l.slug === params.link)?.slug;
   const editing = canEdit ? links.find((l) => l.slug === params.edit) : undefined;
   // Another section may open the form already filled in, e.g. to make a link for a quiz.
   const draft = canEdit && params.new
-    ? ({ slug: "", destination: params.destination ?? "", title: params.title ?? "", folder: params.folder ?? "", tags: "", params: "", status: 302, enabled: 1, max_clicks: 0, track: 0 } as unknown as Shortlink)
+    ? ({ slug: "", destination: params.destination ?? "", title: params.title ?? "", folder: params.folder ?? "", tags: "", params: "", status: 302, enabled: 1, max_clicks: 0, track: 0, domain: "" } as unknown as Shortlink)
     : undefined;
   const template = canEdit ? (links.find((l) => l.slug === params.copy) ?? draft) : undefined;
   const slugs = links.map((l) => l.slug);
@@ -66,7 +69,8 @@ export async function LinksView({ locale, params, showIps, canSeeIps, canEdit, c
       {params.error && t.errors[params.error] && <p role="alert" className="mt-2 text-brand">{t.errors[params.error]}</p>}
 
       <AutoRefresh />
-      <LinkManager locale={locale} canEdit={canEdit} base={href({})} editing={editing} template={template} failed={Boolean(params.error)} selected={selected}
+      {!context.workspace && allowsGenerally(context, "edit") && <Domains locale={locale} domains={domains} />}
+      <LinkManager domains={domains} locale={locale} canEdit={canEdit} base={href({})} editing={editing} template={template} failed={Boolean(params.error)} selected={selected}
         folders={[...new Set(links.map((l) => l.folder).filter(Boolean))].sort()}
         tags={[...new Set(links.flatMap((l) => l.tags.split(",")).filter(Boolean))].sort()}
         links={links.map((link) => ({ ...link, clicks: clicks.perLink.get(link.slug) ?? 0, expired: expired.has(link.slug), target: targetUrl(link), space: space(link.workspace) }))}>
@@ -104,7 +108,7 @@ export async function LinksView({ locale, params, showIps, canSeeIps, canEdit, c
           <a href={href({ ...(selected && { link: selected }) })} className="ml-2 underline underline-offset-4">{s.clear}</a>
         </p>
       )}
-      <ReportView links live={live} locale={locale} report={report} locations={locations} showIps={showIps} showBots={showBots} eye={eye} bot={bot} filter={filter} href={reportHref}>
+      <ReportView links domains={domains.length ? report.domains : undefined} live={live} locale={locale} report={report} locations={locations} showIps={showIps} showBots={showBots} eye={eye} bot={bot} filter={filter} href={reportHref}>
         <ClickStream locale={locale} rows={stream} showIps={showIps} showBots={showBots} actions={<span className="flex gap-2">{bot}{eye}</span>} />
         <Conversions locale={locale} rows={conversions} visitors={report.totals.visitors} converted={clicks.converted} />
       </ReportView>

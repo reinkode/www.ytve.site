@@ -70,3 +70,9 @@ Conversions on other websites (`shared/conversion.ts`): add `src/app/api/convers
 
 A form that should count as a conversion calls `recordEvent(headers, "lead", …)` from
 `server/analytics` after saving.
+
+## Added domains
+
+Other domains pointed at the website can serve the short links (Dashboard → Links → Domains, general view). On them
+a short name redirects and is counted, with the domain kept on the click; anything else goes to the same address on
+the website's own domain. A link may prefer a domain, which is the one shown and copied.

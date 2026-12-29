@@ -8,6 +8,9 @@ import { dayIn, validZone, ZONE_COOKIE } from "../shared/time";
 import { PERIOD_COOKIE, periodDays, periodOf } from "../shared/period";
 import { getReport, lastDays, type Filter } from "../server/report";
 import { sections } from "../sections";
+import { requestDomain } from "../server/domains";
+import { siteUrl } from "../config";
+import { redirect } from "next/navigation";
 import { login, logout, removeStatistics } from "./actions";
 import { DeleteButton, EyeButton, KeepSignedIn, LanguageButton, LanguageChoice, LinksSwitch, LocalTime, LocalZone, Menu, OwnVisits, RememberPeriod, RobotButton, WorkspaceSwitch } from "./controls";
 import { LivePanel } from "./live";
@@ -45,6 +48,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </main>
     );
   }
+
+  // Added domains serve short links only.
+  if (await requestDomain(await headers())) redirect(`${siteUrl}/dashboard/`);
 
   const context = await currentContext();
   if (!context) {
