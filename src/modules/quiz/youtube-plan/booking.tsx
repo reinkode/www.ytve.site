@@ -19,7 +19,7 @@ function summary(answers: Answers, phone: string) {
   return [phone && `WhatsApp: ${phone}`, ...lines].filter(Boolean).join("\n");
 }
 
-export function Booking({ lang, answers, preview }: { lang: Locale; answers: Answers; preview?: boolean }) {
+export function Booking({ lang, answers }: { lang: Locale; answers: Answers }) {
   const L = translator(lang);
   const firstName = (answers.name ?? "").trim().split(/\s+/)[0];
   const digits = (answers.phone ?? "").replace(/\D/g, "");
@@ -42,7 +42,6 @@ export function Booking({ lang, answers, preview }: { lang: Locale; answers: Ans
         {L("Analizamos juntos tu negocio y ordenamos contigo tu servicio, tu estrategia de contenido y tus ventas, para que factures más sin que todo dependa de ti.|Together we analyse your business and sort out your service, your content strategy and your sales, so you earn more without everything depending on you.")}
       </p>
       <p className="mt-2 text-base text-muted">{L("Elige día y hora. Tus datos ya van rellenados.|Pick a day and time. Your details are already filled in.")}</p>
-      {preview && <p role="status" className="mt-2 text-base font-semibold text-brand">{L("Ojo: el calendario es real; si confirmas una cita, se crea.|Careful: the calendar is real; a booking you confirm is made.")}</p>}
       <div className="mt-6 min-h-[600px]">
         <Cal namespace={namespace} calLink={bookingCalendar}
           style={{ width: "100%", height: "100%", overflow: "scroll" }}

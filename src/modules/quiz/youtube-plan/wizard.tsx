@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { brand, type Locale } from "../config";
 import type { Answers } from "../server/store";
 import { Booking } from "./booking";
+import { DialCode } from "./dial-code";
 import { goalUnits, questions, sections, steps, translator, type Question } from "./content";
 
 const field = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-3 text-base focus:border-brand";
@@ -100,9 +101,9 @@ export function Wizard({ token, initialLang, preview = false }: { token: string;
           </label>
           <fieldset className="mt-4">
             <legend>{L("WhatsApp (opcional)|WhatsApp (optional)")}</legend>
-            <p className="text-sm text-muted">{L("Código de área de tu país (por ejemplo 34, 52 o 1) y después tu número.|Your country’s area code (for example 34, 52 or 1), then your number.")}</p>
-            <div className="grid grid-cols-[6rem_1fr] gap-2">
-              <input name="country_code" value={answers.country_code ?? ""} onChange={(e) => set("country_code", e.target.value.replace(/\D/g, ""))} inputMode="numeric" maxLength={4} autoComplete="tel-country-code" aria-label={L("Código de área|Area code")} placeholder="34" className={field} />
+            <p className="text-sm text-muted">{L("Elige tu país o escribe su código (por ejemplo 34, 52 o 1) y después tu número.|Pick your country or type its code (for example 34, 52 or 1), then your number.")}</p>
+            <div className="grid grid-cols-[8.5rem_1fr] gap-2">
+              <DialCode value={answers.country_code ?? ""} onChange={(code) => set("country_code", code)} lang={lang} className={field} />
               <input {...bind("phone")} type="tel" maxLength={30} autoComplete="tel-national" aria-label={L("Número de WhatsApp|WhatsApp number")} className={field} />
             </div>
           </fieldset>
@@ -180,7 +181,7 @@ export function Wizard({ token, initialLang, preview = false }: { token: string;
       )}
 
       {done ? (
-        <Booking lang={lang} answers={answers} preview={preview} />
+        <Booking lang={lang} answers={answers} />
       ) : (
         <main className="mx-auto max-w-2xl px-4 py-8">
           {index > 0 && <button type="button" className="mb-3 cursor-pointer text-base font-semibold text-muted hover:text-brand" onClick={() => { setError(""); setIndex(index - 1); }}>← {L("Atrás|Back")}</button>}
