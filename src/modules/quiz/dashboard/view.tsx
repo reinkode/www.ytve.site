@@ -9,7 +9,7 @@ import { linksTo } from "../server/links";
 import { listQuizzes, listResponses } from "../server/store";
 import { quizTypes } from "../types";
 import { labelOf, questionNames } from "../youtube-plan/content";
-import { addQuiz, removeQuiz, removeResponse, toggleQuiz } from "./actions";
+import { addQuiz, editQuizName, removeQuiz, removeResponse, toggleQuiz } from "./actions";
 import { ConfirmButton, DeleteQuizButton } from "./confirm-button";
 import { quizText } from "./text";
 
@@ -46,47 +46,66 @@ export async function QuizzesView({ locale, canEdit }: { locale: Locale; canEdit
         const linked = linksTo(shortlinks, quiz.token);
         const names = linked.flatMap((l) => [l.slug, ...aliasesOf(l)]).map((name) => `/${name}`);
         const link = `/dashboard/?${new URLSearchParams({ view: "links", new: "1", destination: `${quizPath(quiz.token)}/`, title: quiz.name, folder: linkFolder })}`;
+        const paused = !quiz.enabled;
         return (
           <article key={quiz.token} className={`mt-4 ${card}`}>
             <div className="flex flex-wrap items-center gap-3">
-              <h3 className="text-2xl font-bold">{quiz.name}</h3>
+              <h3 className="text-2xl font-bold break-all">{quiz.name}</h3>
               <span className={`rounded-full px-2 text-sm font-semibold ${quiz.enabled ? "bg-[#006300]/10 text-[#006300]" : "bg-mist text-muted"}`}>{quiz.enabled ? t.active : t.paused}</span>
               <span className="text-sm text-muted">{quizTypes[quiz.type]?.name[locale] ?? quiz.type}</span>
               <span className="text-sm text-muted"><LocalTime value={quiz.created_at} /></span>
             </div>
-            <p className="mt-2 break-all rounded-md bg-mist px-3 py-2 text-base">{address}</p>
-            {linked.length > 0 && (
-              <div className="mt-2 text-base">
-                <p className="font-semibold">{t.links}</p>
-                <ul className="mt-1 space-y-1">
-                  {linked.map((l) => [l.slug, ...aliasesOf(l)].map((name, i) => (
-                    <li key={name} className="flex flex-wrap items-center gap-2">
-                      <span className="break-all">{linkBase(l.domain)}/{name}</span>
-                      {i > 0 && <span className="text-sm text-muted">{t.alias}</span>}
-                      {!l.enabled && <span className="rounded-full bg-mist px-2 text-sm text-muted">{t.paused}</span>}
-                      <CopyButton value={`${linkBase(l.domain)}/${name}`} label={t.copy} done={t.copied} />
-                    </li>
-                  )))}
-                </ul>
-                <a className="mt-1 inline-block underline underline-offset-4 hover:text-brand" href="/dashboard/?view=links">{t.seeLinks}</a>
-              </div>
+            {canEdit && (
+              <details className="mt-2 text-base">
+                <summary className="w-fit cursor-pointer underline underline-offset-4 hover:text-brand">{t.rename}</summary>
+                <form key={quiz.name} action={editQuizName} className="mt-2 flex flex-wrap items-end gap-2">
+                  <input type="hidden" name="token" value={quiz.token} />
+                  <label className="min-w-48 grow">{t.name}<input name="name" required maxLength={100} defaultValue={quiz.name} className={field} /></label>
+                  <button type="submit" className={tool}>{t.save}</button>
+                </form>
+              </details>
             )}
             <div className="mt-3 flex flex-wrap gap-2">
-              <span className="flex items-center text-base"><CopyButton value={address} label={t.copy} done={t.copied} /></span>
-              <a className={tool} href={`${quizPath(quiz.token)}/`} target="_blank" rel="noopener noreferrer">{t.open}</a>
+              {canEdit && (
+                <form action={toggleQuiz}>
+                  <input type="hidden" name="token" value={quiz.token} />
+                  <input type="hidden" name="enabled" value={paused ? "1" : "0"} />
+                  <button type="submit" className={paused ? "btn btn-brand cursor-pointer" : tool}>{paused ? t.resume : t.pause}</button>
+                </form>
+              )}
+              <a className={tool} href={`/dashboard/quiz/${quiz.token}/`} target="_blank" rel="noopener noreferrer">{t.open}</a>
               {canEdit && (
                 <>
                   <a className={tool} href={link}>{t.toLink}</a>
-                  <form action={toggleQuiz}>
-                    <input type="hidden" name="token" value={quiz.token} />
-                    <input type="hidden" name="enabled" value={quiz.enabled ? "0" : "1"} />
-                    <button type="submit" className={tool}>{quiz.enabled ? t.pause : t.resume}</button>
-                  </form>
                   <DeleteQuizButton action={removeQuiz} token={quiz.token} links={names} fallback={unavailablePath} className={`${tool} text-brand`}
                     t={{ label: t.remove, question: t.removeQuestion.replace("{name}", quiz.name), cancel: t.cancel, warning: t.linksWarning, keep: t.keepLinks, keepHint: t.keepLinksHint, destination: t.destination, drop: t.dropLinks, dropHint: t.dropLinksHint }} />
                 </>
               )}
             </div>
+            <div className="mt-3 text-base">
+              <p className="font-semibold">{t.links}</p>
+              {linked.length === 0 && <p className="text-muted">{t.noLinks}</p>}
+              {linked.length > 0 && (
+                <ul className="mt-1 space-y-1">
+                  {linked.map((l) => [l.slug, ...aliasesOf(l)].map((name, i) => (
+                    <li key={name} className="flex flex-wrap items-center gap-2">
+                      <span className="break-all">{linkBase(l.domain)}/{name}</span>
+                      {i > 0 && <span className="text-sm text-muted">{t.alias}</span>}
+                      {(paused || !l.enabled) && <span className="rounded-full bg-mist px-2 text-sm text-muted">{t.paused}</span>}
+                      <CopyButton value={`${linkBase(l.domain)}/${name}`} label={t.copy} done={t.copied} />
+                    </li>
+                  )))}
+                </ul>
+              )}
+              {paused && <p className="mt-1 text-sm text-muted">{t.pausedHint}</p>}
+              {linked.length > 0 && <a className="mt-1 inline-block underline underline-offset-4 hover:text-brand" href="/dashboard/?view=links">{t.seeLinks}</a>}
+            </div>
+            <details className="mt-3 text-base">
+              <summary className="w-fit cursor-pointer text-muted hover:text-brand">{t.internal}</summary>
+              <p className="mt-1 text-sm text-brand">{t.internalHint}</p>
+              <p className="mt-1 break-all rounded-md bg-mist px-3 py-2">{address}</p>
+              <span className="mt-1 flex text-base"><CopyButton value={address} label={t.copy} done={t.copied} /></span>
+            </details>
             {responses && (
               <details className="mt-3 text-base">
                 <summary className="cursor-pointer font-semibold">{t.responses} ({answers.length})</summary>

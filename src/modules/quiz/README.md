@@ -26,3 +26,5 @@ The quiz ends on the call to book (`youtube-plan/booking.tsx`); the full report 
 
 Short links whose destination is a quiz follow it: paused and resumed with it, and on deletion either sent to
 another page (by default `/q/unavailable/`) or deleted with their statistics.
+
+New quizzes start paused. The dashboard previews any quiz at `/dashboard/quiz/<token>/` without saving answers.

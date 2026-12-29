@@ -44,7 +44,12 @@ export async function listQuizzes() {
 
 export async function createQuiz(name: string, type: string) {
   await ready();
-  await db("INSERT INTO quizzes (token, name, type, enabled, created_at) VALUES (?, ?, ?, 1, ?)", [newToken(), name, type, new Date().toISOString()]);
+  await db("INSERT INTO quizzes (token, name, type, enabled, created_at) VALUES (?, ?, ?, 0, ?)", [newToken(), name, type, new Date().toISOString()]);
+}
+
+export async function renameQuiz(token: string, name: string) {
+  await ready();
+  await db("UPDATE quizzes SET name = ? WHERE token = ?", [name, token]);
 }
 
 export async function setQuizEnabled(token: string, enabled: boolean) {

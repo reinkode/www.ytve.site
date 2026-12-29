@@ -9,7 +9,7 @@ import { goalUnits, questions, sections, steps, translator, type Question } from
 const field = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-3 text-base focus:border-brand";
 const choice = "flex cursor-pointer items-center gap-3 rounded-xl border-2 border-navy/15 bg-white px-4 py-3 transition hover:border-brand has-[:checked]:border-brand has-[:checked]:bg-brand/10";
 
-export function Wizard({ token, initialLang }: { token: string; initialLang: Locale }) {
+export function Wizard({ token, initialLang, preview = false }: { token: string; initialLang: Locale; preview?: boolean }) {
   const [lang, setLang] = useState<Locale>(initialLang);
   const [answers, setAnswers] = useState<Answers>({});
   const [consent, setConsent] = useState(false);
@@ -38,6 +38,7 @@ export function Wizard({ token, initialLang }: { token: string; initialLang: Loc
 
   function finish() {
     setDone(true);
+    if (preview) return;
     // Failing to save must not keep the person from booking.
     fetch("/api/quiz/", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token, lang, consent, answers }), keepalive: true }).catch(() => {});
   }
@@ -171,6 +172,12 @@ export function Wizard({ token, initialLang }: { token: string; initialLang: Loc
           </button>
         </div>
       </header>
+      {preview && (
+        <p role="status" className="bg-navy px-4 py-2 text-center text-base text-white">
+          {L("Vista previa interna: nada de lo que respondas aquí se guarda.|Internal preview: nothing you answer here is saved.")}{" "}
+          <a href="/dashboard/?view=quizzes" className="underline underline-offset-4">{L("Volver al panel|Back to the dashboard")}</a>
+        </p>
+      )}
 
       {done ? (
         <Booking lang={lang} answers={answers} />

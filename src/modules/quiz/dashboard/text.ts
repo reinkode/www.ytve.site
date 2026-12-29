@@ -1,8 +1,10 @@
 export const quizText = {
   en: {
-    title: "Quizzes", intro: "Each quiz has a private address that cannot be guessed from another. Send it, or turn it into a short link.",
-    name: "Name", type: "Type", create: "Create quiz", empty: "No quizzes yet.", active: "Active", paused: "Paused",
-    copy: "Copy address", copied: "Copied", open: "Open", toLink: "Make a short link or alias", pause: "Pause (and its links)", resume: "Resume (and its links)", remove: "Delete",
+    title: "Quizzes", intro: "New quizzes start paused: only you can see them, with Preview. Press play to open one to others, and share it with a short link or alias.",
+    name: "Name (only you see it)", type: "Type", create: "Create quiz", empty: "No quizzes yet.", active: "Active", paused: "Paused",
+    copy: "Copy address", copied: "Copied", open: "Preview", toLink: "Make a short link or alias", pause: "Pause (and its links)", resume: "▶ Play", rename: "Change name", save: "Save",
+    noLinks: "None yet. Make one to share this quiz.", pausedHint: "While paused, nobody outside the dashboard can open it, by any address.",
+    internal: "Internal address (not recommended for sharing)", internalHint: "Better share a short link or alias: you can change where it leads, and it keeps its own statistics. This address cannot be changed.", remove: "Delete",
     removeQuestion: "Delete the quiz “{name}” and all its answers? Its address stops working. This cannot be undone.",
     links: "Short links and aliases", alias: "alias", seeLinks: "See them in Links",
     linksWarning: "These short links lead to this quiz:", keepLinks: "Keep them and send them to another page (recommended)",
@@ -12,9 +14,11 @@ export const quizText = {
     removeResponseQuestion: "Delete the answer from {name}? This cannot be undone.", cancel: "Cancel",
   },
   es: {
-    title: "Cuestionarios", intro: "Cada cuestionario tiene una dirección privada que no se puede adivinar a partir de otra. Envíala o conviértela en un enlace corto.",
-    name: "Nombre", type: "Tipo", create: "Crear cuestionario", empty: "Todavía no hay cuestionarios.", active: "Activo", paused: "Pausado",
-    copy: "Copiar dirección", copied: "Copiada", open: "Abrir", toLink: "Crear enlace corto o alias", pause: "Pausar (y sus enlaces)", resume: "Reanudar (y sus enlaces)", remove: "Borrar",
+    title: "Cuestionarios", intro: "Los cuestionarios nuevos empiezan en pausa: solo tú los ves, con la vista previa. Actívalo para abrirlo a otros y compártelo con un enlace corto o alias.",
+    name: "Nombre (solo lo ves tú)", type: "Tipo", create: "Crear cuestionario", empty: "Todavía no hay cuestionarios.", active: "Activo", paused: "Pausado",
+    copy: "Copiar dirección", copied: "Copiada", open: "Vista previa", toLink: "Crear enlace corto o alias", pause: "Pausar (y sus enlaces)", resume: "▶ Activar", rename: "Cambiar nombre", save: "Guardar",
+    noLinks: "Todavía ninguno. Crea uno para compartir este cuestionario.", pausedHint: "En pausa, nadie fuera del panel puede abrirlo, con ninguna dirección.",
+    internal: "Dirección interna (no se recomienda compartirla)", internalHint: "Es mejor compartir un enlace corto o alias: puedes cambiar adónde lleva y tiene sus propias estadísticas. Esta dirección no se puede cambiar.", remove: "Borrar",
     removeQuestion: "¿Borrar el cuestionario «{name}» y todas sus respuestas? Su dirección deja de funcionar. No se puede deshacer.",
     links: "Enlaces cortos y alias", alias: "alias", seeLinks: "Verlos en Enlaces",
     linksWarning: "Estos enlaces cortos llevan a este cuestionario:", keepLinks: "Conservarlos y enviarlos a otra página (recomendado)",

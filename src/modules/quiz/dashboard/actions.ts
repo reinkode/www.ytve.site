@@ -4,7 +4,7 @@ import { allows, currentContext } from "@/modules/analytics/server/context";
 import { isDestination } from "@/modules/analytics/server/shortlinks";
 import { unavailablePath } from "../config";
 import { deleteLinks, isQuizAddress, pauseLinks, redirectLinks, resumeLinks } from "../server/links";
-import { createQuiz, deleteQuiz, deleteResponse, setQuizEnabled } from "../server/store";
+import { createQuiz, deleteQuiz, deleteResponse, renameQuiz, setQuizEnabled } from "../server/store";
 import { quizTypes } from "../types";
 
 const back = "/dashboard/?view=quizzes";
@@ -22,6 +22,13 @@ export async function addQuiz(form: FormData) {
   const name = value(form, "name").slice(0, 100);
   const type = value(form, "type");
   if (name && Object.hasOwn(quizTypes, type)) await createQuiz(name, type);
+  redirect(back);
+}
+
+export async function editQuizName(form: FormData) {
+  await editor();
+  const name = value(form, "name").slice(0, 100);
+  if (name) await renameQuiz(value(form, "token"), name);
   redirect(back);
 }
 
