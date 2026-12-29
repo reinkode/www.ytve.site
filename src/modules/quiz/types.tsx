@@ -3,5 +3,5 @@ import type { Locale } from "./config";
 import { Wizard } from "./youtube-plan/wizard";
 
 export const quizTypes: Record<string, { name: Record<Locale, string>; Quiz: React.ComponentType<{ token: string; initialLang: Locale }> }> = {
-  "youtube-plan": { name: { en: "YouTube diagnosis and 90-day plan", es: "Diagnóstico de YouTube y plan de 90 días" }, Quiz: Wizard },
+  "youtube-plan": { name: { en: "Strategy call quiz", es: "Cuestionario de llamada estratégica" }, Quiz: Wizard },
 };

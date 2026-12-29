@@ -2,12 +2,15 @@
 import { siteUrl } from "@/modules/analytics/config";
 import { LocalTime } from "@/modules/analytics/dashboard/controls";
 import { CopyButton } from "@/modules/analytics/dashboard/qr";
-import { linkFolder, quizPath, type Locale } from "../config";
+import { listShortlinks } from "@/modules/analytics/server/shortlinks";
+import { aliasesOf } from "@/modules/analytics/shared/link-url";
+import { linkFolder, quizPath, unavailablePath, type Locale } from "../config";
+import { linksTo } from "../server/links";
 import { listQuizzes, listResponses } from "../server/store";
 import { quizTypes } from "../types";
 import { labelOf, questionNames } from "../youtube-plan/content";
 import { addQuiz, removeQuiz, removeResponse, toggleQuiz } from "./actions";
-import { ConfirmButton } from "./confirm-button";
+import { ConfirmButton, DeleteQuizButton } from "./confirm-button";
 import { quizText } from "./text";
 
 const card = "rounded-2xl border border-navy/10 bg-white p-5 shadow-sm";
@@ -17,6 +20,7 @@ const tool = "cursor-pointer rounded-md border border-navy/20 bg-white px-3 py-1
 export async function QuizzesView({ locale, canEdit }: { locale: Locale; canEdit: boolean }) {
   const t = quizText[locale];
   const quizzes = await listQuizzes();
+  const shortlinks = await listShortlinks();
   // Answers carry personal data: only for those who may edit.
   const responses = canEdit ? await listResponses() : null;
 
@@ -39,6 +43,8 @@ export async function QuizzesView({ locale, canEdit }: { locale: Locale; canEdit
       {quizzes.map((quiz) => {
         const address = `${siteUrl}${quizPath(quiz.token)}/`;
         const answers = responses?.get(quiz.token) ?? [];
+        const linked = linksTo(shortlinks, quiz.token);
+        const names = linked.flatMap((l) => [l.slug, ...aliasesOf(l)]).map((name) => `/${name}`);
         const link = `/dashboard/?${new URLSearchParams({ view: "links", new: "1", destination: `${quizPath(quiz.token)}/`, title: quiz.name, folder: linkFolder })}`;
         return (
           <article key={quiz.token} className={`mt-4 ${card}`}>
@@ -49,6 +55,22 @@ export async function QuizzesView({ locale, canEdit }: { locale: Locale; canEdit
               <span className="text-sm text-muted"><LocalTime value={quiz.created_at} /></span>
             </div>
             <p className="mt-2 break-all rounded-md bg-mist px-3 py-2 text-base">{address}</p>
+            {linked.length > 0 && (
+              <div className="mt-2 text-base">
+                <p className="font-semibold">{t.links}</p>
+                <ul className="mt-1 space-y-1">
+                  {linked.map((l) => [l.slug, ...aliasesOf(l)].map((name, i) => (
+                    <li key={name} className="flex flex-wrap items-center gap-2">
+                      <span className="break-all">{siteUrl}/{name}</span>
+                      {i > 0 && <span className="text-sm text-muted">{t.alias}</span>}
+                      {!l.enabled && <span className="rounded-full bg-mist px-2 text-sm text-muted">{t.paused}</span>}
+                      <CopyButton value={`${siteUrl}/${name}`} label={t.copy} done={t.copied} />
+                    </li>
+                  )))}
+                </ul>
+                <a className="mt-1 inline-block underline underline-offset-4 hover:text-brand" href="/dashboard/?view=links">{t.seeLinks}</a>
+              </div>
+            )}
             <div className="mt-3 flex flex-wrap gap-2">
               <span className="flex items-center text-base"><CopyButton value={address} label={t.copy} done={t.copied} /></span>
               <a className={tool} href={`${quizPath(quiz.token)}/`} target="_blank" rel="noopener noreferrer">{t.open}</a>
@@ -60,7 +82,8 @@ export async function QuizzesView({ locale, canEdit }: { locale: Locale; canEdit
                     <input type="hidden" name="enabled" value={quiz.enabled ? "0" : "1"} />
                     <button type="submit" className={tool}>{quiz.enabled ? t.pause : t.resume}</button>
                   </form>
-                  <ConfirmButton action={removeQuiz} fields={{ token: quiz.token }} label={t.remove} question={t.removeQuestion.replace("{name}", quiz.name)} cancel={t.cancel} className={`${tool} text-brand`} />
+                  <DeleteQuizButton action={removeQuiz} token={quiz.token} links={names} fallback={unavailablePath} className={`${tool} text-brand`}
+                    t={{ label: t.remove, question: t.removeQuestion.replace("{name}", quiz.name), cancel: t.cancel, warning: t.linksWarning, keep: t.keepLinks, keepHint: t.keepLinksHint, destination: t.destination, drop: t.dropLinks, dropHint: t.dropLinksHint }} />
                 </>
               )}
             </div>

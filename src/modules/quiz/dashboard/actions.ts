@@ -1,6 +1,9 @@
 "use server";
 import { redirect } from "next/navigation";
 import { allows, currentContext } from "@/modules/analytics/server/context";
+import { isDestination } from "@/modules/analytics/server/shortlinks";
+import { unavailablePath } from "../config";
+import { deleteLinks, isQuizAddress, pauseLinks, redirectLinks, resumeLinks } from "../server/links";
 import { createQuiz, deleteQuiz, deleteResponse, setQuizEnabled } from "../server/store";
 import { quizTypes } from "../types";
 
@@ -24,13 +27,23 @@ export async function addQuiz(form: FormData) {
 
 export async function toggleQuiz(form: FormData) {
   await editor();
-  await setQuizEnabled(value(form, "token"), value(form, "enabled") === "1");
+  const token = value(form, "token");
+  const enabled = value(form, "enabled") === "1";
+  await setQuizEnabled(token, enabled);
+  await (enabled ? resumeLinks : pauseLinks)(token);
   redirect(back);
 }
 
 export async function removeQuiz(form: FormData) {
   await editor();
-  await deleteQuiz(value(form, "token"));
+  const token = value(form, "token");
+  // Its short links are removed only when asked for; otherwise they are sent elsewhere.
+  if (value(form, "links") === "delete") await deleteLinks(token);
+  else {
+    const destination = value(form, "destination").slice(0, 1000);
+    await redirectLinks(token, isDestination(destination) && !isQuizAddress(destination, token) ? destination : unavailablePath);
+  }
+  await deleteQuiz(token);
   redirect(back);
 }
 

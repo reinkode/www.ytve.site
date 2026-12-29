@@ -21,3 +21,8 @@ With `BREVO_API_KEY` and `BREVO_LIST_ID` each answer also goes to Brevo: a conta
 
 Environment: `YOUTUBE_API_KEY` (optional, YouTube Data API v3). Without it the report is built from the
 answers only. Booking calendar: `contact.booking` in `src/content/site.ts`.
+
+The quiz ends on the call to book (`youtube-plan/booking.tsx`); the full report (`report.tsx`) is kept, unused.
+
+Short links whose destination is a quiz follow it: paused and resumed with it, and on deletion either sent to
+another page (by default `/q/unavailable/`) or deleted with their statistics.

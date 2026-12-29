@@ -13,3 +13,6 @@ export const linkFolder = "Quizes";
 
 /** Address of a quiz, before the language prefix that the website adds. */
 export const quizPath = (token: string) => `/q/${token}`;
+
+/** Example page advised for the short links of a deleted quiz. */
+export const unavailablePath = "/q/unavailable/";

@@ -1,11 +1,10 @@
 "use client";
-// One question per screen, then the report.
+// One question per screen, then the call to book.
 import { useEffect, useRef, useState } from "react";
 import { brand, type Locale } from "../config";
 import type { Answers } from "../server/store";
-import type { ChannelData } from "./calc";
-import { goalUnits, niches, questions, sections, steps, translator, type Question } from "./content";
-import { Report } from "./report";
+import { Booking } from "./booking";
+import { goalUnits, questions, sections, steps, translator, type Question } from "./content";
 
 const field = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-3 text-base focus:border-brand";
 const choice = "flex cursor-pointer items-center gap-3 rounded-xl border-2 border-navy/15 bg-white px-4 py-3 transition hover:border-brand has-[:checked]:border-brand has-[:checked]:bg-brand/10";
@@ -17,8 +16,6 @@ export function Wizard({ token, initialLang }: { token: string; initialLang: Loc
   const [index, setIndex] = useState(0);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
-  const [channel, setChannel] = useState<ChannelData | null>(null);
-  const [loading, setLoading] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const advancing = useRef(false);
   const L = translator(lang);
@@ -39,25 +36,17 @@ export function Wizard({ token, initialLang }: { token: string; initialLang: Loc
   };
   const bind = (key: string) => ({ name: key, value: answers[key] ?? "", onChange: (e: { target: { value: string } }) => set(key, e.target.value) });
 
-  async function finish() {
+  function finish() {
     setDone(true);
-    setLoading(true);
-    // Failing to save must not keep the person from their report.
+    // Failing to save must not keep the person from booking.
     fetch("/api/quiz/", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token, lang, consent, answers }), keepalive: true }).catch(() => {});
-    if (answers.youtube) {
-      const data = await fetch(`/api/quiz/channel/?${new URLSearchParams({ token, channel: answers.youtube })}`)
-        .then((r) => r.json() as Promise<ChannelData>)
-        .catch((): ChannelData => ({ state: "error" }));
-      setChannel(data);
-    }
-    setLoading(false);
   }
 
   function submitAbout() {
     const instagram = (answers.instagram ?? "").trim().replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, "").replace(/^@/, "").split(/[/?#]/)[0].toLowerCase();
     if (!/^[a-z0-9._]{1,30}$/.test(instagram)) return setError(L("Escribe un usuario válido, por ejemplo @tuusuario.|Enter a valid handle, for example @yourhandle."));
     if (answers.phone && !answers.country_code) return setError(L("Añade el código de área de tu país (por ejemplo 34).|Add your country’s area code (for example 34)."));
-    if (answers.niche === "other" && !answers.niche_other?.trim()) return setError(L("Cuéntanos tu nicho.|Tell us your niche."));
+    if ((answers.niche ?? "").trim().length < 2) return setError(L("Cuéntanos tu nicho.|Tell us your niche."));
     set("instagram", instagram);
     next();
   }
@@ -99,39 +88,32 @@ export function Wizard({ token, initialLang }: { token: string; initialLang: Loc
     if (step === "about")
       return (
         <form onSubmit={(e) => { e.preventDefault(); submitAbout(); }}>
-          {kicker(L("Empecemos|Let’s start"))}
-          {title(<>{L("Cuéntanos de ti.|Tell us about you.")} <span className="text-brand">{L("Recibe tu plan.|Get your plan.")}</span></>)}
-          <label className="mt-6 block">{L("Tu usuario de Instagram|Your Instagram handle")}<input {...bind("instagram")} required maxLength={80} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder={L("@tuusuario|@yourhandle")} className={field} /></label>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <label>{L("Nombre|Name")}<input {...bind("name")} required maxLength={100} autoComplete="given-name" className={field} /></label>
-            <label>{L("Correo electrónico|Email")}<input {...bind("email")} type="email" required maxLength={254} autoComplete="email" className={field} /></label>
-          </div>
-          <fieldset className="mt-4">
-            <legend>{L("Teléfono (opcional)|Phone (optional)")}</legend>
-            <p className="text-sm text-muted">{L("Primero el código de área de tu país (por ejemplo 34, 52 o 1) y después tu número.|First your country’s area code (for example 34, 52 or 1), then your number.")}</p>
-            <div className="grid grid-cols-[6rem_1fr] gap-2">
-              <input name="country_code" value={answers.country_code ?? ""} onChange={(e) => set("country_code", e.target.value.replace(/\D/g, ""))} inputMode="numeric" maxLength={4} autoComplete="tel-country-code" aria-label={L("Código de área|Area code")} placeholder="34" className={field} />
-              <input {...bind("phone")} type="tel" maxLength={30} autoComplete="tel-national" aria-label={L("Número de teléfono|Phone number")} className={field} />
-            </div>
-          </fieldset>
-          <label className="mt-4 block">{L("Canal de YouTube (opcional)|YouTube channel (optional)")}
-            <span className="block text-sm text-muted">{L("Si ya tienes uno, pega el enlace o tu @.|If you already have one, paste the link or your @.")}</span>
+          {kicker(L("Paso 1 · Tus datos|Step 1 · Your details"))}
+          {title(<>{L("Agenda tu|Book your")} <span className="text-brand">{L("llamada estratégica.|strategy call.")}</span></>)}
+          <label className="mt-6 block">{L("Nombre|Name")}<input {...bind("name")} required maxLength={100} autoComplete="given-name" className={field} /></label>
+          <label className="mt-4 block">{L("Correo electrónico|Email")}<input {...bind("email")} type="email" required maxLength={254} autoComplete="email" placeholder={L("tu@correo.com|you@email.com")} className={field} /></label>
+          <label className="mt-4 block">{L("Tu usuario de Instagram|Your Instagram handle")}<input {...bind("instagram")} required maxLength={80} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder={L("@tuusuario|@yourhandle")} className={field} /></label>
+          <label className="mt-4 block">{L("Enlace de tu canal de YouTube|Your YouTube channel link")}
+            <span className="block text-sm text-muted">{L("Pega el enlace o tu @. Si todavía no tienes canal, déjalo vacío.|Paste the link or your @. If you don’t have a channel yet, leave it empty.")}</span>
             <input {...bind("youtube")} maxLength={200} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder={L("youtube.com/@tucanal|youtube.com/@yourchannel")} className={field} />
           </label>
-          <label className="mt-4 block">{L("¿En qué nicho estás?|What niche are you in?")}
-            <select {...bind("niche")} required className={field}>
-              <option value="" disabled>{L("Elige una opción|Pick an option")}</option>
-              {niches.map(([key, label]) => <option key={key} value={key}>{L(label)}</option>)}
-            </select>
-          </label>
-          {answers.niche === "other" && <label className="mt-4 block">{L("Cuéntanos cuál|Tell us which one")}<input {...bind("niche_other")} maxLength={100} className={field} /></label>}
+          <fieldset className="mt-4">
+            <legend>{L("WhatsApp (opcional)|WhatsApp (optional)")}</legend>
+            <p className="text-sm text-muted">{L("Código de área de tu país (por ejemplo 34, 52 o 1) y después tu número.|Your country’s area code (for example 34, 52 or 1), then your number.")}</p>
+            <div className="grid grid-cols-[6rem_1fr] gap-2">
+              <input name="country_code" value={answers.country_code ?? ""} onChange={(e) => set("country_code", e.target.value.replace(/\D/g, ""))} inputMode="numeric" maxLength={4} autoComplete="tel-country-code" aria-label={L("Código de área|Area code")} placeholder="34" className={field} />
+              <input {...bind("phone")} type="tel" maxLength={30} autoComplete="tel-national" aria-label={L("Número de WhatsApp|WhatsApp number")} className={field} />
+            </div>
+          </fieldset>
+          <label className="mt-4 block">{L("¿En qué nicho estás?|What niche are you in?")}<input {...bind("niche")} required maxLength={100} placeholder={L("Ej. fisioterapia deportiva|e.g. sports physiotherapy")} className={field} /></label>
           <label className="mt-4 flex items-start gap-3 text-base">
             <input type="checkbox" required checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1.5 size-4 accent-brand" />
-            <span>{L("Acepto que se guarden mis datos y respuestas para preparar mi plan y contactarme.|I agree that my details and answers are stored to prepare my plan and contact me.")}{" "}
+            <span>{L("Acepto que se guarden mis datos y respuestas para preparar mi llamada y contactarme.|I agree that my details and answers are stored to prepare my call and contact me.")}{" "}
               <a href={`/${lang}/privacy/`} target="_blank" className="underline underline-offset-4">{L("Privacidad|Privacy")}</a></span>
           </label>
           {problem}
-          <button type="submit" className="btn btn-brand mt-2 w-full cursor-pointer">{L("Continuar|Continue")}</button>
+          <button type="submit" className="btn btn-brand mt-2 w-full cursor-pointer">{L("Agendar llamada estratégica|Book my strategy call")}</button>
+          <p className="mt-3 text-center text-sm text-muted">{L("Tus datos son confidenciales. No hacemos spam.|Your data is confidential. We don’t spam.")}</p>
         </form>
       );
     if (step === "goal")
@@ -147,7 +129,7 @@ export function Wizard({ token, initialLang }: { token: string; initialLang: Loc
             </select>
             <input {...bind("goal_number")} type="number" min={1} max={1000000000} required inputMode="numeric" aria-label={L("Número|Number")} placeholder={L("Ej. 10 / 5000|e.g. 10 / 5000")} className={field} />
           </div>
-          <button type="submit" className="btn btn-brand mt-6 w-full cursor-pointer">{L("Armar mi plan|Build my plan")}</button>
+          <button type="submit" className="btn btn-brand mt-6 w-full cursor-pointer">{L("Agendar mi llamada|Book my call")}</button>
         </form>
       );
     if (step === "sentence")
@@ -191,14 +173,7 @@ export function Wizard({ token, initialLang }: { token: string; initialLang: Loc
       </header>
 
       {done ? (
-        loading ? (
-          <main className="px-5 py-24 text-center" role="status">
-            <span className="mx-auto block size-11 animate-spin rounded-full border-4 border-navy/15 border-t-brand motion-reduce:animate-none" />
-            <h1 className="mt-5 text-3xl font-extrabold">{L("Armando tu diagnóstico…|Building your diagnosis…")}</h1>
-          </main>
-        ) : (
-          <Report lang={lang} answers={answers} data={channel} />
-        )
+        <Booking lang={lang} answers={answers} />
       ) : (
         <main className="mx-auto max-w-2xl px-4 py-8">
           {index > 0 && <button type="button" className="mb-3 cursor-pointer text-base font-semibold text-muted hover:text-brand" onClick={() => { setError(""); setIndex(index - 1); }}>← {L("Atrás|Back")}</button>}
