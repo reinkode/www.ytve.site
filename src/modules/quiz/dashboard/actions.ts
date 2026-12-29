@@ -1,6 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { allows, allowsGenerally, currentContext } from "@/modules/analytics/server/context";
+import { figuresChanged } from "@/modules/analytics/server/changed";
 import { deleteAddress } from "@/modules/analytics/server/report";
 import { isDestination, listShortlinks, resetShortlink } from "@/modules/analytics/server/shortlinks";
 import { quizPath, unavailablePath } from "../config";
@@ -70,6 +71,7 @@ export async function removeQuiz(form: FormData) {
     await redirectLinks(token, isDestination(destination) && !isQuizAddress(destination, token) ? destination : unavailablePath);
   }
   await deleteQuiz(token);
+  figuresChanged();
   redirect(back);
 }
 
@@ -85,11 +87,13 @@ export async function removeQuizStats(form: FormData) {
     // The clicks on its links are shown in Links too: deleted only when asked for.
     if (value(form, "links") === "delete") for (const link of linksTo(shortlinks, quiz.token)) await resetShortlink(link.slug);
   }
-  redirect(`${back}${token && `&quiz=${encodeURIComponent(token)}`}#quiz-stats`);
+  // No redirect: the same view, period and quiz are drawn again.
+  figuresChanged();
 }
 
 export async function removeResponse(form: FormData) {
   await editor();
   await deleteResponse(Number(value(form, "id")) || 0);
+  figuresChanged();
   redirect(back);
 }

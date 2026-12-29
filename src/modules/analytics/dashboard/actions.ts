@@ -11,6 +11,7 @@ import { isRole, type GlobalRole } from "../shared/roles";
 import { clientIp, createLimiter } from "../server/rate-limit";
 import { deleteAddress, deleteStatistics } from "../server/report";
 import { deleteShortlink, resetShortlink, setShortlinkEnabled, findByAddress, renameShortlink, isDestination, isReserved, isSlug, randomSlug, redirectTypes, saveShortlink } from "../server/shortlinks";
+import { figuresChanged } from "../server/changed";
 import { aliasesOf, maxAliases } from "../shared/link-url";
 import { addDomain, cleanDomain, listDomains, removeDomain } from "../server/domains";
 
@@ -52,6 +53,7 @@ export async function removeStatistics(form: FormData) {
   else if ((what === "site" || what === "links" || what === "all") && allowsGenerally(context, "purge")) {
     await deleteStatistics(what, (await contextLinks(context)).map((link) => link.slug));
   }
+  figuresChanged();
   redirect(what === "links" ? "/dashboard/?view=links&deleted=1" : "/dashboard/?deleted=1");
 }
 
@@ -138,6 +140,7 @@ export async function dropDomain(form: FormData) {
 
 export async function removeLink(form: FormData) {
   await deleteShortlink(await editable(String(form.get("slug") ?? "")));
+  figuresChanged();
   redirect("/dashboard/?view=links");
 }
 
@@ -148,7 +151,8 @@ export async function toggleLink(form: FormData) {
 
 export async function resetLink(form: FormData) {
   await resetShortlink(await editable(String(form.get("slug") ?? "")));
-  redirect("/dashboard/?view=links");
+  // No redirect: the view being looked at is drawn again, with its period and chosen link.
+  figuresChanged();
 }
 
 const isGlobalRole = (value: string): value is GlobalRole => value === "none" || isRole(value);
