@@ -1,10 +1,10 @@
 "use client";
 // The interactive parts of the domains section: adding, removing and checking a connection.
-import { useRef, useState } from "react";
+import { useRef, useState, useTransition } from "react";
 import { siteHost, type Locale } from "../config";
 import { dropDomain, saveDomain } from "./actions";
 import { ConfirmDialog } from "./confirm-dialog";
-import { checkDns } from "./domain-actions";
+import { activateDomain, checkDns, type Activation } from "./domain-actions";
 import { domainsText } from "./domains-text";
 
 const plain = "cursor-pointer rounded-md border border-navy/20 bg-white px-3 py-2 hover:border-brand hover:text-brand";
@@ -49,6 +49,26 @@ export function RemoveDomain({ locale, name }: { locale: Locale; name: string })
 type State = "ok" | "warn" | "bad";
 type Line = { state: State; title: string; detail: string };
 const marks: Record<State, [string, string]> = { ok: ["✓", "bg-[#006300]/10 text-[#006300]"], warn: ["!", "bg-[#b45309]/10 text-[#b45309]"], bad: ["✕", "bg-brand/10 text-brand"] };
+
+/** Adds the alias at the hosting from here. */
+export function ActivateDomain({ locale, name, added }: { locale: Locale; name: string; added: boolean }) {
+  const t = domainsText[locale].activate;
+  const [result, setResult] = useState<Activation>();
+  const [busy, start] = useTransition();
+  const [found, ip] = result?.detail.split("|") ?? [];
+  const done = added || result?.state === "added" || result?.state === "already";
+  return (
+    <>
+      <p>{t.intro.replace("{domain}", name)}</p>
+      {!done && <button type="button" disabled={busy} className="btn btn-brand mt-3 cursor-pointer disabled:opacity-60" onClick={() => start(async () => setResult(await activateDomain(name)))}>{busy ? t.working : t.run}</button>}
+      <div aria-live="polite">
+        {done && <p className={`mt-3 rounded-xl px-4 py-3 font-bold ${marks.ok[1]}`}>{result?.state === "added" ? t.added : t.already}</p>}
+        {result?.state === "dns" && <p className={`mt-3 rounded-xl px-4 py-3 ${marks.warn[1]}`}>{t.dns.replace("{found}", found).replace("{ip}", ip)}</p>}
+        {result?.state === "failed" && <p className={`mt-3 rounded-xl px-4 py-3 ${marks.bad[1]}`}>{t.failed} {result.detail}</p>}
+      </div>
+    </>
+  );
+}
 
 /** Opens the domain from this browser, as a visitor would, and asks who answers. */
 async function reach(host: string) {

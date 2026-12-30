@@ -14,6 +14,7 @@ import { deleteShortlink, resetShortlink, setShortlinkEnabled, findByAddress, re
 import { figuresChanged } from "../server/changed";
 import { aliasesOf, maxAliases } from "../shared/link-url";
 import { addDomain, cleanDomain, listDomains, removeDomain } from "../server/domains";
+import { canAlias, removeAlias } from "../server/hostinger";
 
 const tooManyFromIp = createLimiter(5, 15 * 60 * 1000);
 // The IP header can be forged, so failed attempts are also capped globally.
@@ -134,7 +135,10 @@ export async function saveDomain(form: FormData) {
 
 export async function dropDomain(form: FormData) {
   await domainEditor();
-  await removeDomain(String(form.get("domain") ?? ""));
+  const name = String(form.get("domain") ?? "");
+  // Only a domain added here: its alias at the hosting goes with it.
+  if (canAlias() && (await listDomains()).includes(name)) await removeAlias(name).catch((error) => console.error("Alias removal error:", error instanceof Error ? error.message : error));
+  await removeDomain(name);
   redirect("/dashboard/?view=domains");
 }
 

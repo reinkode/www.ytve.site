@@ -2,9 +2,10 @@
 import { siteHost, siteUrl, type Locale } from "../config";
 import { siteAddresses } from "../server/domain-dns";
 import { listDomains } from "../server/domains";
+import { canAlias, isAlias } from "../server/hostinger";
 import { listShortlinks } from "../server/shortlinks";
 import { domainParts } from "../shared/domain-parts";
-import { AddDomain, ConnectionCheck, RemoveDomain } from "./domains";
+import { ActivateDomain, AddDomain, ConnectionCheck, RemoveDomain } from "./domains";
 import { domainsText } from "./domains-text";
 import { CopyButton } from "./qr";
 
@@ -28,6 +29,9 @@ export async function DomainsView({ locale, selected, error }: { locale: Locale;
     const { root, sub } = domainParts(name);
     const parking = !sub ? t.park.steps : root === site ? t.parkOwn : t.parkSub;
     const dns = sub ? t.dnsSub : t.dns;
+    // A subdomain of the website itself is made by hand: it is not an alias.
+    const automatic = canAlias() && !(sub && root === site);
+    const added = automatic && (await isAlias(name).catch(() => false));
     const step = (n: number, title: string, children: React.ReactNode) => (
       <section className={card}>
         <h3 className="flex items-center gap-3 text-2xl font-bold">
@@ -40,8 +44,11 @@ export async function DomainsView({ locale, selected, error }: { locale: Locale;
       <section className="text-base">
         <a href="/dashboard/?view=domains" className="mt-4 inline-block underline underline-offset-4 hover:text-brand">← {t.back}</a>
         <h2 className="mt-2 break-all text-3xl font-bold">{name}</h2>
-        {step(1, t.park.title, <ol className="list-decimal pl-5">{parking.map((s) => <li key={s} className="mt-1">{fill(s, name)}</li>)}</ol>)}
-        {step(2, t.dns.title, <>
+        {!automatic && step(1, t.park.title, <>
+          <ol className="list-decimal pl-5">{parking.map((s) => <li key={s} className="mt-1">{fill(s, name)}</li>)}</ol>
+          {!canAlias() && <p className="mt-2 text-sm text-muted">{t.activate.off}</p>}
+        </>)}
+        {step(automatic ? 1 : 2, t.dns.title, <>
           <p>{fill(dns.remove, name)}</p>
           <p className="mt-2">{dns.create}</p>
           <div className="mt-2 overflow-x-auto">
@@ -60,12 +67,13 @@ export async function DomainsView({ locale, selected, error }: { locale: Locale;
             </table>
           </div>
           <p className="mt-2 text-sm"><strong>{t.dns.ttlTitle}.</strong> {t.dns.ttlWhy}</p>
-          <p className="mt-2 text-sm text-muted">{t.dns.hint}</p>
+          <p className="mt-2 text-sm text-muted">{automatic ? t.dns.hintAuto : t.dns.hint}</p>
           <details className="mt-3">
             <summary className="cursor-pointer font-semibold">{t.special}</summary>
             {t.notes.map(([title, steps]) => <div key={title} className="mt-2"><p className="font-semibold">{title}</p>{list(steps, name)}</div>)}
           </details>
         </>)}
+        {automatic && step(2, t.activate.title, <ActivateDomain locale={locale} name={name} added={added} />)}
         {step(3, t.check.title, <ConnectionCheck locale={locale} name={name} sub={sub} />)}
       </section>
     );

@@ -4,7 +4,13 @@ export const domainsText = {
     add: "Add domain", name: "Domain", placeholder: "go.example.com", save: "Add and see the steps", remove: "Remove", cancel: "Cancel",
     addHint: "For a domain or subdomain you are not using. If it already has a website you want to keep, do not add it: redirect a path instead (see below the list).",
     invalid: "That is not a valid domain, or it is the website's own.", empty: "No domains added yet.", uses: "Links that show it: {count}", open: "Connect and check", back: "All domains",
-    question: "Remove {name}? Links published with it stop being served as short links, and links that used it go back to the main domain. Statistics are kept.",
+    question: "Remove {name}? Links published with it stop being served as short links, and links that used it go back to the main domain. If it was added to the hosting as an alias, the alias is removed too. Statistics are kept.",
+    activate: {
+      title: "Activate it in the hosting", intro: "Adds {domain} to Hostinger as another name of this website, which also gets its certificate. It needs no hosting of its own.", run: "Activate", working: "Activating…",
+      added: "Added. The certificate takes a minute or two: then press Check now.", already: "Already added to the hosting.",
+      dns: "The DNS is not ready yet. It points to {found} and it should point only to {ip}. Fix it, wait a few minutes and try again.",
+      failed: "Hostinger did not accept it.", off: "To do this step from here with one button, set HOSTINGER_API_TOKEN in the website’s environment variables.",
+    },
     copy: "Copy", copied: "Copied",
     park: { title: "Add it to the hosting", steps: ["Open hPanel (Hostinger) → Websites → {site} → Domains.", "Press Add parked domain and type {domain}.", "If Hostinger refuses it because it does not point there yet, do step 2 first and come back."] },
     // A subdomain of a domain that is not this website’s.
@@ -16,7 +22,7 @@ export const domainsText = {
     dns: {
       title: "Point its DNS here", remove: "Where you bought the domain, open its DNS settings. First delete any A or AAAA record of @, any A or CNAME of www, and any forwarding or parking page.",
       create: "Then create these two records:", columns: ["Type", "Name", "Value", "TTL"], ttlTitle: "Recommended TTL: 300 seconds (5 minutes)", ttlWhy: "TTL is how long other servers remember a record. With a short one, a correction takes effect in minutes instead of hours. If your provider does not offer 300, pick the lowest it has (in Cloudflare, Auto). Once it is connected and checked, you may raise it to 3600 (1 hour) or more. A record that already existed keeps its old TTL until that time runs out.", unknown: "Use the IP that Hostinger shows",
-      hint: "If Hostinger shows a different IP in step 1, use that one. Changes can take up to 24 hours.",
+      hint: "If Hostinger shows a different IP in step 1, use that one. Changes can take up to 24 hours.", hintAuto: "Changes can take up to 24 hours. After the alias is added, Hostinger may replace these addresses with those of its network: leave them as they are.",
     },
     special: "Cloudflare, email or other special cases",
     notes: [
@@ -39,7 +45,7 @@ export const domainsText = {
       extra: "Points to this website and also to {found}. Delete every record that is not {ip}.",
       connected: "Connected: your short links work on this domain.", notConnected: "Not connected yet. Fix what is marked below and check again.",
       https: "The domain opens this website securely", httpsOk: "https://{domain} reaches this website.", httpsName: "It reaches this website, but the name arrives changed. Make sure the domain is added here exactly as {domain}.",
-      httpsOther: "Another website or a parking page answers there.", httpsNone: "https://{domain} does not answer: the DNS has not updated yet, the certificate is not issued, or the domain is not added in the hosting.",
+      httpsOther: "Another website or a parking page answers there.", httpsNone: "https://{domain} does not answer: the DNS has not updated yet, it is not added to this website’s hosting as an alias, or its certificate is not issued yet. It needs no hosting of its own.",
       root: "DNS of @", www: "DNS of www", noRecord: "No A record. Create it with {ip}.", points: "Points to {found}, which is this website.", proxied: "Shows {found}, and the website answers there: fine (a proxy or CDN).",
       elsewhere: "Points to {found}; it should be {ip}.", aaaa: "No stray AAAA records", aaaaOk: "Nothing in the way.", aaaaStray: "Delete these AAAA records: {found}.",
       caa: "No CAA records", caaOk: "Nothing blocks the certificate.", caaFound: "There are CAA records; remove them if the certificate is not issued.", noDns: "The DNS could not be read. Try again.",
@@ -50,7 +56,13 @@ export const domainsText = {
     add: "Añadir dominio", name: "Dominio", placeholder: "go.ejemplo.com", save: "Añadir y ver los pasos", remove: "Quitar", cancel: "Cancelar",
     addHint: "Para un dominio o subdominio que no estés usando. Si ya tiene una web que quieres conservar, no lo añadas: redirige una ruta (mira debajo de la lista).",
     invalid: "Ese dominio no es válido, o es el de la propia web.", empty: "Todavía no hay dominios.", uses: "Enlaces que lo muestran: {count}", open: "Conectar y comprobar", back: "Todos los dominios",
-    question: "¿Quitar {name}? Los enlaces publicados con él dejan de servirse como enlaces cortos, y los que lo usaban vuelven al dominio principal. Las estadísticas se conservan.",
+    question: "¿Quitar {name}? Los enlaces publicados con él dejan de servirse como enlaces cortos, y los que lo usaban vuelven al dominio principal. Si se añadió al hosting como alias, también se quita el alias. Las estadísticas se conservan.",
+    activate: {
+      title: "Actívalo en el hosting", intro: "Añade {domain} en Hostinger como otro nombre de esta web, con lo que también recibe su certificado. No necesita hosting propio.", run: "Activar", working: "Activando…",
+      added: "Añadido. El certificado tarda uno o dos minutos: después pulsa Comprobar ahora.", already: "Ya está añadido en el hosting.",
+      dns: "El DNS aún no está listo. Apunta a {found} y debe apuntar solo a {ip}. Corrígelo, espera unos minutos y vuelve a intentarlo.",
+      failed: "Hostinger no lo aceptó.", off: "Para hacer este paso desde aquí con un botón, define HOSTINGER_API_TOKEN en las variables de entorno de la web.",
+    },
     copy: "Copiar", copied: "Copiado",
     park: { title: "Añádelo al hosting", steps: ["Abre hPanel (Hostinger) → Websites → {site} → Domains.", "Pulsa Add parked domain y escribe {domain}.", "Si Hostinger lo rechaza porque aún no apunta allí, haz antes el paso 2 y vuelve."] },
     parkSub: ["Abre hPanel (Hostinger) → Websites → {site} → Domains.", "Pulsa Add parked domain y escribe el subdominio completo, {domain} (no {root}).", "No uses la opción Subdomains de esa pantalla: solo crea subdominios de {site}.", "Si Hostinger lo rechaza porque aún no apunta allí, haz antes el paso 2 y vuelve."],
@@ -60,7 +72,7 @@ export const domainsText = {
     dns: {
       title: "Apunta su DNS aquí", remove: "Donde compraste el dominio, abre su configuración DNS. Primero borra cualquier registro A o AAAA de @, cualquier A o CNAME de www y cualquier reenvío o página de aparcado.",
       create: "Después crea estos dos registros:", columns: ["Tipo", "Nombre", "Valor", "TTL"], ttlTitle: "TTL recomendado: 300 segundos (5 minutos)", ttlWhy: "El TTL es el tiempo que otros servidores recuerdan un registro. Con uno corto, una corrección se aplica en minutos en lugar de horas. Si tu proveedor no ofrece 300, elige el más bajo que tenga (en Cloudflare, Auto). Cuando esté conectado y comprobado, puedes subirlo a 3600 (1 hora) o más. Un registro que ya existía conserva su TTL anterior hasta que se agote ese tiempo.", unknown: "Usa la IP que muestre Hostinger",
-      hint: "Si Hostinger muestra otra IP en el paso 1, usa esa. Los cambios pueden tardar hasta 24 horas.",
+      hint: "Si Hostinger muestra otra IP en el paso 1, usa esa. Los cambios pueden tardar hasta 24 horas.", hintAuto: "Los cambios pueden tardar hasta 24 horas. Al añadir el alias, Hostinger puede sustituir estas direcciones por las de su red: déjalas como estén.",
     },
     special: "Cloudflare, correo u otros casos especiales",
     notes: [
@@ -83,7 +95,7 @@ export const domainsText = {
       extra: "Apunta a esta web y además a {found}. Borra todo registro que no sea {ip}.",
       connected: "Conectado: tus enlaces cortos funcionan en este dominio.", notConnected: "Todavía no está conectado. Corrige lo marcado abajo y vuelve a comprobar.",
       https: "El dominio abre esta web de forma segura", httpsOk: "https://{domain} llega a esta web.", httpsName: "Llega a esta web, pero el nombre llega cambiado. Comprueba que el dominio está añadido aquí exactamente como {domain}.",
-      httpsOther: "Allí responde otra web o una página de aparcado.", httpsNone: "https://{domain} no responde: el DNS aún no se ha actualizado, el certificado no está emitido o el dominio no está añadido en el hosting.",
+      httpsOther: "Allí responde otra web o una página de aparcado.", httpsNone: "https://{domain} no responde: el DNS aún no se ha actualizado, no está añadido como alias en el hosting de esta web o su certificado aún no está emitido. No necesita hosting propio.",
       root: "DNS de @", www: "DNS de www", noRecord: "No hay registro A. Créalo con {ip}.", points: "Apunta a {found}, que es esta web.", proxied: "Muestra {found}, y la web responde allí: correcto (un proxy o CDN).",
       elsewhere: "Apunta a {found}; debería ser {ip}.", aaaa: "Sin registros AAAA sobrantes", aaaaOk: "Nada estorba.", aaaaStray: "Borra estos registros AAAA: {found}.",
       caa: "Sin registros CAA", caaOk: "Nada bloquea el certificado.", caaFound: "Hay registros CAA; quítalos si no se emite el certificado.", noDns: "No se pudo leer el DNS. Inténtalo de nuevo.",

@@ -23,6 +23,7 @@ The form in the services section saves each lead to a Brevo list, with the messa
 It only appears when these variables exist at build time (see `.env.example`):
 
 - `BREVO_API_KEY`: API key from Brevo. Server only, never commit it.
+- `HOSTINGER_API_TOKEN` (optional): lets the dashboard add an external domain to this website at Hostinger. It gives broad access to the hosting account: server only, never commit it.
 - `BREVO_LIST_ID`: numeric ID of the contact list.
 
 Set them in Hostinger (Node.js app, environment variables) and redeploy.
