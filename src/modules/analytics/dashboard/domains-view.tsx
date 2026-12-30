@@ -11,7 +11,7 @@ import { CopyButton } from "./qr";
 
 const card = "mt-4 rounded-2xl border border-navy/10 bg-white p-5 shadow-sm";
 
-export async function DomainsView({ locale, selected, error }: { locale: Locale; selected?: string; error?: string }) {
+export async function DomainsView({ locale, selected, error, removed, records }: { locale: Locale; selected?: string; error?: string; /** The domain just removed, and the DNS records deleted with it. */ removed?: string; records?: string }) {
   const t = domainsText[locale];
   const domains = await listDomains();
   const links = await listShortlinks();
@@ -84,6 +84,11 @@ export async function DomainsView({ locale, selected, error }: { locale: Locale;
       <h2 id="domains-title" className="mt-4 text-3xl font-bold">{t.title}</h2>
       <p className="mt-1 text-muted">{fill(t.intro)}</p>
       {error === "domain" && <p role="alert" className="mt-2 text-brand">{t.invalid}</p>}
+      {removed && (
+        <p role="status" className="mt-3 rounded-xl bg-mist px-4 py-3 break-words">
+          {(records ? t.removed.withDns : t.removed.byHand).replace("{name}", () => removed).replace("{records}", () => records ?? "").replace("{record}", () => domainParts(removed).sub || "@, www")}
+        </p>
+      )}
       <div className="mt-4"><AddDomain locale={locale} /></div>
       {domains.length === 0 && <p className="mt-4 text-muted">{t.empty}</p>}
       {domains.map((domain) => (
@@ -94,7 +99,7 @@ export async function DomainsView({ locale, selected, error }: { locale: Locale;
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <a className="btn btn-brand" href={`/dashboard/?view=domains&domain=${encodeURIComponent(domain)}`}>{t.open}</a>
-            <RemoveDomain locale={locale} name={domain} />
+            <RemoveDomain locale={locale} name={domain} automatic={canAlias()} />
           </div>
         </article>
       ))}

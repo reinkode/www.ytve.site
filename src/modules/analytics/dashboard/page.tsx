@@ -263,7 +263,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </>
         )
       ) : domainsPage ? (
-        <DomainsView locale={locale} selected={query.domain} error={error} />
+        <DomainsView locale={locale} selected={query.domain} error={error} removed={query.removed} records={query.records} />
       ) : linksPage ? (
         <LinksView zone={zone} eye={eye} bot={bot} showBots={showBots} period={chosen} context={context} locale={locale} params={query} showIps={showIps} canSeeIps={canSeeIps} canEdit={canEdit} />
       ) : accessLog ? (

@@ -4,7 +4,9 @@ export const domainsText = {
     add: "Add domain", name: "Domain", placeholder: "go.example.com", save: "Add and see the steps", remove: "Remove", cancel: "Cancel",
     addHint: "For a domain or subdomain you are not using. If it already has a website you want to keep, do not add it: redirect a path instead (see below the list).",
     invalid: "That is not a valid domain, or it is the website's own.", empty: "No domains added yet.", uses: "Links that show it: {count}", open: "Connect and check", back: "All domains",
-    question: "Remove {name}? Links published with it stop being served as short links, and links that used it go back to the main domain. If it was added to the hosting as an alias, the alias is removed too. Statistics are kept.",
+    question: "Remove {name}? Links published with it stop being served as short links, and links that used it go back to the main domain. Statistics are kept.",
+    removeAuto: "Its alias in the hosting and its DNS records that point to this website are deleted too.", removeByHand: "Its DNS record and its alias in the hosting stay: delete them yourself.",
+    removed: { withDns: "{name} was removed. DNS records deleted: {records}.", byHand: "{name} was removed. No DNS record was deleted here: if its DNS is kept elsewhere, delete the record {record} that points to this website." },
     activate: {
       title: "Activate it in the hosting", intro: "Adds {domain} to Hostinger as another name of this website, which also gets its certificate. It needs no hosting of its own.", run: "Activate", working: "Activating…",
       added: "Added. The certificate takes a minute or two: then press Check now.", already: "Already added to the hosting.",
@@ -56,7 +58,9 @@ export const domainsText = {
     add: "Añadir dominio", name: "Dominio", placeholder: "go.ejemplo.com", save: "Añadir y ver los pasos", remove: "Quitar", cancel: "Cancelar",
     addHint: "Para un dominio o subdominio que no estés usando. Si ya tiene una web que quieres conservar, no lo añadas: redirige una ruta (mira debajo de la lista).",
     invalid: "Ese dominio no es válido, o es el de la propia web.", empty: "Todavía no hay dominios.", uses: "Enlaces que lo muestran: {count}", open: "Conectar y comprobar", back: "Todos los dominios",
-    question: "¿Quitar {name}? Los enlaces publicados con él dejan de servirse como enlaces cortos, y los que lo usaban vuelven al dominio principal. Si se añadió al hosting como alias, también se quita el alias. Las estadísticas se conservan.",
+    question: "¿Quitar {name}? Los enlaces publicados con él dejan de servirse como enlaces cortos, y los que lo usaban vuelven al dominio principal. Las estadísticas se conservan.",
+    removeAuto: "También se borran su alias en el hosting y sus registros DNS que apuntan a esta web.", removeByHand: "Su registro DNS y su alias en el hosting se mantienen: bórralos tú.",
+    removed: { withDns: "Se quitó {name}. Registros DNS borrados: {records}.", byHand: "Se quitó {name}. No se borró ningún registro DNS desde aquí: si su DNS está en otro proveedor, borra el registro {record} que apunta a esta web." },
     activate: {
       title: "Actívalo en el hosting", intro: "Añade {domain} en Hostinger como otro nombre de esta web, con lo que también recibe su certificado. No necesita hosting propio.", run: "Activar", working: "Activando…",
       added: "Añadido. El certificado tarda uno o dos minutos: después pulsa Comprobar ahora.", already: "Ya está añadido en el hosting.",

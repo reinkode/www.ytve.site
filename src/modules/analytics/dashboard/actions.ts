@@ -14,7 +14,7 @@ import { deleteShortlink, resetShortlink, setShortlinkEnabled, findByAddress, re
 import { figuresChanged } from "../server/changed";
 import { aliasesOf, maxAliases } from "../shared/link-url";
 import { addDomain, cleanDomain, listDomains, removeDomain } from "../server/domains";
-import { canAlias, removeAlias } from "../server/hostinger";
+import { canAlias, removeAlias, removeDns } from "../server/hostinger";
 
 const tooManyFromIp = createLimiter(5, 15 * 60 * 1000);
 // The IP header can be forged, so failed attempts are also capped globally.
@@ -137,9 +137,16 @@ export async function dropDomain(form: FormData) {
   await domainEditor();
   const name = String(form.get("domain") ?? "");
   // Only a domain added here: its alias at the hosting goes with it.
-  if (canAlias() && (await listDomains()).includes(name)) await removeAlias(name).catch((error) => console.error("Alias removal error:", error instanceof Error ? error.message : error));
+  const registered = canAlias() && (await listDomains()).includes(name);
+  const report = (error: unknown) => console.error("Domain removal error:", error instanceof Error ? error.message : error);
+  let records: string[] = [];
+  if (registered) {
+    await removeAlias(name).catch(report);
+    // Fails when the DNS is kept somewhere else: the screen then says which record to delete by hand.
+    records = await removeDns(name).catch((error) => (report(error), []));
+  }
   await removeDomain(name);
-  redirect("/dashboard/?view=domains");
+  redirect(`/dashboard/?${new URLSearchParams({ view: "domains", removed: name, records: records.join(", ") })}`);
 }
 
 export async function removeLink(form: FormData) {

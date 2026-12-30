@@ -30,13 +30,13 @@ export function AddDomain({ locale }: { locale: Locale }) {
   );
 }
 
-export function RemoveDomain({ locale, name }: { locale: Locale; name: string }) {
+export function RemoveDomain({ locale, name, automatic }: { locale: Locale; name: string; automatic: boolean }) {
   const t = domainsText[locale];
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <>
       <button type="button" className={`${plain} text-brand`} onClick={() => dialog.current?.showModal()}>{t.remove}</button>
-      <ConfirmDialog ref={dialog} icon="trash" question={t.question.replace("{name}", name)} cancel={t.cancel}>
+      <ConfirmDialog ref={dialog} icon="trash" question={`${t.question.replace("{name}", name)} ${automatic ? t.removeAuto : t.removeByHand}`} cancel={t.cancel}>
         <form action={dropDomain} onSubmit={() => dialog.current?.close()}>
           <input type="hidden" name="domain" value={name} />
           <button type="submit" className="btn btn-brand cursor-pointer">{t.remove}</button>
