@@ -3,6 +3,7 @@ import { siteHost, siteUrl, type Locale } from "../config";
 import { siteAddresses } from "../server/domain-dns";
 import { listDomains } from "../server/domains";
 import { listShortlinks } from "../server/shortlinks";
+import { domainParts } from "../shared/domain-parts";
 import { AddDomain, ConnectionCheck, RemoveDomain } from "./domains";
 import { domainsText } from "./domains-text";
 import { CopyButton } from "./qr";
@@ -14,13 +15,19 @@ export async function DomainsView({ locale, selected, error }: { locale: Locale;
   const domains = await listDomains();
   const links = await listShortlinks();
   const site = siteHost.replace(/^www\./, "");
-  const fill = (value: string, name = "") => value.replaceAll("{site}", site).replaceAll("{url}", siteUrl).replaceAll("{domain}", name);
+  const fill = (value: string, name = "") => {
+    const { root, sub } = domainParts(name);
+    return value.replaceAll("{site}", site).replaceAll("{url}", siteUrl).replaceAll("{domain}", name).replaceAll("{root}", root).replaceAll("{sub}", sub);
+  };
   const list = (steps: string[], name = "") => <ul className="mt-2 list-disc pl-5">{steps.map((step) => <li key={step} className="mt-1 break-words">{fill(step, name)}</li>)}</ul>;
   const name = domains.find((domain) => domain === selected);
 
   if (name) {
     const { ip } = await siteAddresses().catch(() => ({ ip: [] as string[] }));
     const address = ip[0] ?? "";
+    const { root, sub } = domainParts(name);
+    const parking = !sub ? t.park.steps : root === site ? t.parkOwn : t.parkSub;
+    const dns = sub ? t.dnsSub : t.dns;
     const step = (n: number, title: string, children: React.ReactNode) => (
       <section className={card}>
         <h3 className="flex items-center gap-3 text-2xl font-bold">
@@ -33,15 +40,15 @@ export async function DomainsView({ locale, selected, error }: { locale: Locale;
       <section className="text-base">
         <a href="/dashboard/?view=domains" className="mt-4 inline-block underline underline-offset-4 hover:text-brand">← {t.back}</a>
         <h2 className="mt-2 break-all text-3xl font-bold">{name}</h2>
-        {step(1, t.park.title, <ol className="list-decimal pl-5">{t.park.steps.map((s) => <li key={s} className="mt-1">{fill(s, name)}</li>)}</ol>)}
+        {step(1, t.park.title, <ol className="list-decimal pl-5">{parking.map((s) => <li key={s} className="mt-1">{fill(s, name)}</li>)}</ol>)}
         {step(2, t.dns.title, <>
-          <p>{t.dns.remove}</p>
-          <p className="mt-2">{t.dns.create}</p>
+          <p>{fill(dns.remove, name)}</p>
+          <p className="mt-2">{dns.create}</p>
           <div className="mt-2 overflow-x-auto">
             <table className="w-full min-w-[22rem] text-left">
               <thead><tr>{t.dns.columns.map((column) => <th key={column} className="py-1 pr-3">{column}</th>)}</tr></thead>
               <tbody>
-                {["@", "www"].map((host) => (
+                {(sub ? [sub] : ["@", "www"]).map((host) => (
                   <tr key={host} className="border-t border-navy/10">
                     <td className="py-2 pr-3 font-semibold">A</td>
                     <td className="pr-3 font-semibold">{host}</td>
@@ -57,7 +64,7 @@ export async function DomainsView({ locale, selected, error }: { locale: Locale;
             {t.notes.map(([title, steps]) => <div key={title} className="mt-2"><p className="font-semibold">{title}</p>{list(steps, name)}</div>)}
           </details>
         </>)}
-        {step(3, t.check.title, <ConnectionCheck locale={locale} name={name} />)}
+        {step(3, t.check.title, <ConnectionCheck locale={locale} name={name} sub={sub} />)}
       </section>
     );
   }

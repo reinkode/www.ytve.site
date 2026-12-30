@@ -61,17 +61,18 @@ async function reach(host: string) {
   }
 }
 
-export function ConnectionCheck({ locale, name }: { locale: Locale; name: string }) {
+export function ConnectionCheck({ locale, name, sub }: { locale: Locale; name: string; /** Empty when the name is not a subdomain. */ sub: string }) {
   const t = domainsText[locale].check;
   const [busy, setBusy] = useState(false);
   const [lines, setLines] = useState<Line[]>([]);
   const [connected, setConnected] = useState<boolean>();
 
   async function run() {
+    // A subdomain is a single record: there is no "www" of it to look at.
     setBusy(true);
     setLines([]);
     setConnected(undefined);
-    const [dns, root, www] = await Promise.all([checkDns(name).catch(() => null), reach(name), reach(`www.${name}`)]);
+    const [dns, root, www] = await Promise.all([checkDns(name).catch(() => null), reach(name), sub ? null : reach(`www.${name}`)]);
     const answers = Boolean(root?.here) && root?.domain === name;
     const line = (state: State, title: string, detail: string): Line => ({ state, title, detail: detail.replaceAll("{domain}", name) });
     const found: Line[] = [
@@ -81,7 +82,8 @@ export function ConnectionCheck({ locale, name }: { locale: Locale; name: string
         : line("bad", t.https, t.httpsNone),
     ];
     if (dns) {
-      for (const [title, records, main] of [[t.root, dns.root, true], [t.www, dns.www, false]] as const) {
+      const root = [sub ? domainsText[locale].recordOf.replace("{sub}", sub) : t.root, dns.root, true] as const;
+      for (const [title, records, main] of sub ? [root] : [root, [t.www, dns.www, false] as const]) {
         const values = records.a.join(", ");
         const matches = records.a.some((ip) => dns.site.a.includes(ip));
         const reached = main ? answers : Boolean(www?.here);
@@ -92,11 +94,11 @@ export function ConnectionCheck({ locale, name }: { locale: Locale; name: string
             : line(main ? "bad" : "warn", title, t.elsewhere.replace("{found}", values).replace("{ip}", dns.ip.join(", "))),
         );
       }
-      const stray = [...dns.root.aaaa, ...dns.www.aaaa].filter((ip) => !dns.site.aaaa.includes(ip));
+      const stray = [...dns.root.aaaa, ...(sub ? [] : dns.www.aaaa)].filter((ip) => !dns.site.aaaa.includes(ip));
       found.push(!stray.length ? line("ok", t.aaaa, t.aaaaOk) : line(answers ? "ok" : "warn", t.aaaa, (answers ? t.proxied : t.aaaaStray).replace("{found}", [...new Set(stray)].join(", "))));
       found.push(dns.caa ? line("warn", t.caa, t.caaFound) : line("ok", t.caa, t.caaOk));
     } else {
-      found.push(line("warn", t.root, t.noDns));
+      found.push(line("warn", sub ? domainsText[locale].recordOf.replace("{sub}", sub) : t.root, t.noDns));
     }
     setLines(found);
     setConnected(answers);

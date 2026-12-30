@@ -1,4 +1,5 @@
 // Server-only: other domains pointed at this website, which only serve the short links.
+import { getDomain } from "tldts";
 import { siteHost } from "../config";
 import { db } from "./db";
 
@@ -8,7 +9,8 @@ const bare = (host: string) => host.trim().toLowerCase().replace(/:\d+$/, "").re
 export function cleanDomain(value: string) {
   const name = bare(value.trim().replace(/^[a-z]+:\/\//i, "").split(/[/?#]/)[0]);
   const valid = name.length <= 253 && /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/.test(name);
-  return valid && name !== bare(siteHost) ? name : "";
+  // An ending on its own, such as "com.ve", is nobody’s domain.
+  return valid && getDomain(name) && name !== bare(siteHost) ? name : "";
 }
 
 export const listDomains = async () => (await db("SELECT name FROM domains ORDER BY name")).map((row) => String(row.name));

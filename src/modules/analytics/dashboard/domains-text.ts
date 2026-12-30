@@ -7,6 +7,12 @@ export const domainsText = {
     question: "Remove {name}? Links published with it stop being served as short links, and links that used it go back to the main domain. Statistics are kept.",
     copy: "Copy", copied: "Copied",
     park: { title: "Add it to the hosting", steps: ["Open hPanel (Hostinger) → Websites → {site} → Domains.", "Press Add parked domain and type {domain}.", "If Hostinger refuses it because it does not point there yet, do step 2 first and come back."] },
+    // A subdomain of a domain that is not this website’s.
+    parkSub: ["Open hPanel (Hostinger) → Websites → {site} → Domains.", "Press Add parked domain and type the whole subdomain, {domain} (not {root}).", "Do not use the Subdomains option there: it only makes subdomains of {site}.", "If Hostinger refuses it because it does not point there yet, do step 2 first and come back."],
+    // A subdomain of the website’s own domain.
+    parkOwn: ["Open hPanel (Hostinger) → Websites → {site} → Domains → Subdomains.", "Create {sub}, showing the same files as the website (its public folder), not a folder of its own."],
+    dnsSub: { remove: "Open the DNS settings of {root}, wherever that domain is managed. Delete any A, AAAA or CNAME record named {sub}, and any forwarding of {domain}. Leave @, www and everything else as they are.", create: "Then create this single record:" },
+    recordOf: "DNS of {sub}",
     dns: {
       title: "Point its DNS here", remove: "Where you bought the domain, open its DNS settings. First delete any A or AAAA record of @, any A or CNAME of www, and any forwarding or parking page.",
       create: "Then create these two records:", columns: ["Type", "Name", "Value"], unknown: "Use the IP that Hostinger shows",
@@ -14,7 +20,7 @@ export const domainsText = {
     },
     special: "Cloudflare, email or other special cases",
     notes: [
-      ["Cloudflare", ["Leave both records as DNS only until the certificate is active.", "Afterwards you may turn the proxy on, with SSL mode Full."]],
+      ["Cloudflare", ["Leave the records as DNS only until the certificate is active.", "Afterwards you may turn the proxy on, with SSL mode Full."]],
       ["The domain receives email", ["Do not change the nameservers, and do not touch the MX or TXT records."]],
       ["Certificate problems", ["Remove CAA records from the domain.", "If you change nameservers, turn DNSSEC off first."]],
     ] as [string, string[]][],
@@ -44,6 +50,10 @@ export const domainsText = {
     question: "¿Quitar {name}? Los enlaces publicados con él dejan de servirse como enlaces cortos, y los que lo usaban vuelven al dominio principal. Las estadísticas se conservan.",
     copy: "Copiar", copied: "Copiado",
     park: { title: "Añádelo al hosting", steps: ["Abre hPanel (Hostinger) → Websites → {site} → Domains.", "Pulsa Add parked domain y escribe {domain}.", "Si Hostinger lo rechaza porque aún no apunta allí, haz antes el paso 2 y vuelve."] },
+    parkSub: ["Abre hPanel (Hostinger) → Websites → {site} → Domains.", "Pulsa Add parked domain y escribe el subdominio completo, {domain} (no {root}).", "No uses la opción Subdomains de esa pantalla: solo crea subdominios de {site}.", "Si Hostinger lo rechaza porque aún no apunta allí, haz antes el paso 2 y vuelve."],
+    parkOwn: ["Abre hPanel (Hostinger) → Websites → {site} → Domains → Subdomains.", "Crea {sub} mostrando los mismos archivos que la web (su carpeta pública), no una carpeta propia."],
+    dnsSub: { remove: "Abre la configuración DNS de {root}, donde se gestione ese dominio. Borra cualquier registro A, AAAA o CNAME llamado {sub} y cualquier reenvío de {domain}. Deja @, www y todo lo demás como están.", create: "Después crea este único registro:" },
+    recordOf: "DNS de {sub}",
     dns: {
       title: "Apunta su DNS aquí", remove: "Donde compraste el dominio, abre su configuración DNS. Primero borra cualquier registro A o AAAA de @, cualquier A o CNAME de www y cualquier reenvío o página de aparcado.",
       create: "Después crea estos dos registros:", columns: ["Tipo", "Nombre", "Valor"], unknown: "Usa la IP que muestre Hostinger",
@@ -51,7 +61,7 @@ export const domainsText = {
     },
     special: "Cloudflare, correo u otros casos especiales",
     notes: [
-      ["Cloudflare", ["Deja los dos registros en DNS only hasta que el certificado esté activo.", "Después puedes activar el proxy, con el modo SSL Full."]],
+      ["Cloudflare", ["Deja los registros en DNS only hasta que el certificado esté activo.", "Después puedes activar el proxy, con el modo SSL Full."]],
       ["El dominio recibe correo", ["No cambies los nameservers y no toques los registros MX ni TXT."]],
       ["Problemas con el certificado", ["Quita los registros CAA del dominio.", "Si cambias los nameservers, desactiva antes DNSSEC."]],
     ] as [string, string[]][],
