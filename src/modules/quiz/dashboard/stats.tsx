@@ -9,7 +9,7 @@ import { ReportView } from "@/modules/analytics/dashboard/report-view";
 import { text } from "@/modules/analytics/dashboard/text";
 import { listDomains } from "@/modules/analytics/server/domains";
 import { locate } from "@/modules/analytics/server/geo";
-import { getReport, lastDays, type Filter } from "@/modules/analytics/server/report";
+import { allDays, getReport, lastDays, type Filter } from "@/modules/analytics/server/report";
 import type { Shortlink } from "@/modules/analytics/server/shortlinks";
 import { periodDays } from "@/modules/analytics/shared/period";
 import { dayIn } from "@/modules/analytics/shared/time";
@@ -32,7 +32,7 @@ export async function QuizStats({ locale, quizzes, shortlinks, stats, canEdit }:
   const { live, days, custom, params: period } = stats.period;
   const local = dayIn(zone);
   const today = local(Date.now());
-  const range = custom ?? lastDays(live ? 2 : days, today);
+  const range = custom ?? (stats.period.all ? await allDays(today, local) : lastDays(live ? 2 : days, today));
   const since = live ? new Date(Date.now() - 30 * 60_000).toISOString() : undefined;
   const selected = quizzes.find((quiz) => quiz.token === query.quiz);
   const filter: Filter = {
@@ -97,6 +97,7 @@ export async function QuizStats({ locale, quizzes, shortlinks, stats, canEdit }:
               {linksText[locale].last.replace("{days}", String(d))}
             </Link>
           ))}
+          <Link prefetch={false} href={periodHref({ days: "all" })} aria-current={stats.period.all ? "page" : undefined} className={choice}>{s.all}</Link>
         </nav>
         <Form key={`${range.from}-${range.to}`} action="/dashboard/" className="flex flex-wrap items-end gap-2">
           {Object.entries({ view: "quizzes", ...chosen, ...narrowed(filter) }).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}

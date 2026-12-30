@@ -8,7 +8,7 @@ import { normalizePath } from "../server/address";
 import { isDatabaseConfigured } from "../server/db";
 import { dayIn, validZone, ZONE_COOKIE } from "../shared/time";
 import { PERIOD_COOKIE, periodDays, periodOf } from "../shared/period";
-import { getReport, lastDays, type Filter } from "../server/report";
+import { allDays, getReport, lastDays, type Filter } from "../server/report";
 import { sections } from "../sections";
 import { requestDomain } from "../server/domains";
 import { siteUrl } from "../config";
@@ -107,7 +107,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   // The statistics screens: nothing else is being looked at.
   const onStats = !linksPage && !accessLog && !config && !profile && !extra && !domainsPage;
   const stats = onStats && !chosen.live;
-  const range = custom ?? lastDays(days, today);
+  const range = custom ?? (chosen.all ? await allDays(today, local) : lastDays(days, today));
   const filter: Filter = {
     path: rawPath ? normalizePath(rawPath) : undefined,
     param: param && value ? param : undefined,
@@ -233,6 +233,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               {t.range.replace("{days}", String(r))}
             </Link>
           ))}
+          <Link prefetch={false} href={link(filter, { days: "all" })} aria-current={stats && chosen.all ? "page" : undefined}
+            className="rounded-md border border-navy/20 bg-white px-3 py-2 aria-[current=page]:bg-navy aria-[current=page]:text-white">
+            {t.all}
+          </Link>
         </nav>
         <Form key={`${range.from}-${range.to}`} action="/dashboard/" className="flex flex-wrap items-end gap-2">
           {hidden(Object.fromEntries(filterQuery))}

@@ -67,6 +67,13 @@ const timeOf = (day?: string) => (day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? Date.
 
 export const lastDays = (days: number, today: string): Range => ({ from: shiftDay(today, 1 - days), to: today });
 
+/** From the first thing ever recorded until today. */
+export async function allDays(today: string, local: Local): Promise<Range> {
+  const firsts = await Promise.all(["events", "robots"].map(async (table) => String((await db(`SELECT MIN(created_at) AS first FROM ${table}`))[0]?.first ?? "")));
+  const first = firsts.filter(Boolean).sort()[0];
+  return { from: first ? local(first) : today, to: today };
+}
+
 /** A valid range from two dates typed by the user (either order), or nothing. */
 export function customRange(today: string, from?: string, to?: string): Range | undefined {
   const a = timeOf(from);

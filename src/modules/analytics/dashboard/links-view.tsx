@@ -4,7 +4,7 @@ import type { Locale } from "../config";
 import { contextLinks, type Context } from "../server/context";
 import { listDomains } from "../server/domains";
 import { locate, placeLookup } from "../server/geo";
-import { getLinkReport, getReport, lastDays, type Filter } from "../server/report";
+import { allDays, getLinkReport, getReport, lastDays, type Filter } from "../server/report";
 import { isExpired, targetUrl, type Shortlink } from "../server/shortlinks";
 import { ClickStream, Conversions } from "./links-activity";
 import { dayIn } from "../shared/time";
@@ -21,7 +21,7 @@ export async function LinksView({ locale, params, showIps, canSeeIps, canEdit, c
   const { live, days, custom, params: period } = chosen;
   const local = dayIn(zone);
   const today = local(Date.now());
-  const range = custom ?? lastDays(live ? 2 : days, today);
+  const range = custom ?? (chosen.all ? await allDays(today, local) : lastDays(live ? 2 : days, today));
   const links = await contextLinks(context);
   const domains = await listDomains();
   // In the general view each link says which business it belongs to.
@@ -87,6 +87,10 @@ export async function LinksView({ locale, params, showIps, canSeeIps, canEdit, c
               {t.last.replace("{days}", String(d))}
             </Link>
           ))}
+          <Link prefetch={false} href={linksHref({ days: "all" })} aria-current={chosen.all ? "page" : undefined}
+            className="rounded-md border border-navy/20 bg-white px-3 py-2 aria-[current=page]:bg-navy aria-[current=page]:text-white">
+            {s.all}
+          </Link>
         </nav>
         <Form key={`${range.from}-${range.to}`} action="/dashboard/" className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="view" value="links" />
