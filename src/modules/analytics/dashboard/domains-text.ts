@@ -15,7 +15,7 @@ export const domainsText = {
     recordOf: "DNS of {sub}",
     dns: {
       title: "Point its DNS here", remove: "Where you bought the domain, open its DNS settings. First delete any A or AAAA record of @, any A or CNAME of www, and any forwarding or parking page.",
-      create: "Then create these two records:", columns: ["Type", "Name", "Value"], unknown: "Use the IP that Hostinger shows",
+      create: "Then create these two records:", columns: ["Type", "Name", "Value", "TTL"], ttlTitle: "Recommended TTL: 300 seconds (5 minutes)", ttlWhy: "TTL is how long other servers remember a record. With a short one, a correction takes effect in minutes instead of hours. If your provider does not offer 300, pick the lowest it has (in Cloudflare, Auto). Once it is connected and checked, you may raise it to 3600 (1 hour) or more. A record that already existed keeps its old TTL until that time runs out.", unknown: "Use the IP that Hostinger shows",
       hint: "If Hostinger shows a different IP in step 1, use that one. Changes can take up to 24 hours.",
     },
     special: "Cloudflare, email or other special cases",
@@ -33,7 +33,10 @@ export const domainsText = {
       ],
     },
     check: {
-      title: "Check the connection", intro: "Tests {domain} from this browser and reads its DNS. Run it again after each change.", run: "Check now", checking: "Checking…",
+      title: "Check the connection", intro: "Tests {domain} from this browser and reads its DNS. Run it again after each change.", run: "Check now", checking: "Checking… attempt {n} of {total}",
+      unstable: "Unstable: it works only some of the time. Wait a while and check again.",
+      httpsSome: "Answered correctly {n} of {total} times. Usually an old DNS record is still there, or the change is still spreading.",
+      extra: "Points to this website and also to {found}. Delete every record that is not {ip}.",
       connected: "Connected: your short links work on this domain.", notConnected: "Not connected yet. Fix what is marked below and check again.",
       https: "The domain opens this website securely", httpsOk: "https://{domain} reaches this website.", httpsName: "It reaches this website, but the name arrives changed. Make sure the domain is added here exactly as {domain}.",
       httpsOther: "Another website or a parking page answers there.", httpsNone: "https://{domain} does not answer: the DNS has not updated yet, the certificate is not issued, or the domain is not added in the hosting.",
@@ -56,7 +59,7 @@ export const domainsText = {
     recordOf: "DNS de {sub}",
     dns: {
       title: "Apunta su DNS aquí", remove: "Donde compraste el dominio, abre su configuración DNS. Primero borra cualquier registro A o AAAA de @, cualquier A o CNAME de www y cualquier reenvío o página de aparcado.",
-      create: "Después crea estos dos registros:", columns: ["Tipo", "Nombre", "Valor"], unknown: "Usa la IP que muestre Hostinger",
+      create: "Después crea estos dos registros:", columns: ["Tipo", "Nombre", "Valor", "TTL"], ttlTitle: "TTL recomendado: 300 segundos (5 minutos)", ttlWhy: "El TTL es el tiempo que otros servidores recuerdan un registro. Con uno corto, una corrección se aplica en minutos en lugar de horas. Si tu proveedor no ofrece 300, elige el más bajo que tenga (en Cloudflare, Auto). Cuando esté conectado y comprobado, puedes subirlo a 3600 (1 hora) o más. Un registro que ya existía conserva su TTL anterior hasta que se agote ese tiempo.", unknown: "Usa la IP que muestre Hostinger",
       hint: "Si Hostinger muestra otra IP en el paso 1, usa esa. Los cambios pueden tardar hasta 24 horas.",
     },
     special: "Cloudflare, correo u otros casos especiales",
@@ -74,7 +77,10 @@ export const domainsText = {
       ],
     },
     check: {
-      title: "Comprueba la conexión", intro: "Prueba {domain} desde este navegador y lee su DNS. Repítelo después de cada cambio.", run: "Comprobar ahora", checking: "Comprobando…",
+      title: "Comprueba la conexión", intro: "Prueba {domain} desde este navegador y lee su DNS. Repítelo después de cada cambio.", run: "Comprobar ahora", checking: "Comprobando… intento {n} de {total}",
+      unstable: "Inestable: solo funciona algunas veces. Espera un rato y vuelve a comprobar.",
+      httpsSome: "Respondió bien {n} de {total} veces. Suele ser un registro DNS antiguo que sigue ahí, o el cambio aún se está propagando.",
+      extra: "Apunta a esta web y además a {found}. Borra todo registro que no sea {ip}.",
       connected: "Conectado: tus enlaces cortos funcionan en este dominio.", notConnected: "Todavía no está conectado. Corrige lo marcado abajo y vuelve a comprobar.",
       https: "El dominio abre esta web de forma segura", httpsOk: "https://{domain} llega a esta web.", httpsName: "Llega a esta web, pero el nombre llega cambiado. Comprueba que el dominio está añadido aquí exactamente como {domain}.",
       httpsOther: "Allí responde otra web o una página de aparcado.", httpsNone: "https://{domain} no responde: el DNS aún no se ha actualizado, el certificado no está emitido o el dominio no está añadido en el hosting.",

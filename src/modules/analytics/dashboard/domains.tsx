@@ -53,7 +53,7 @@ const marks: Record<State, [string, string]> = { ok: ["✓", "bg-[#006300]/10 te
 /** Opens the domain from this browser, as a visitor would, and asks who answers. */
 async function reach(host: string) {
   try {
-    const response = await fetch(`https://${host}/api/domain-check/`, { cache: "no-store", signal: AbortSignal.timeout(12_000) });
+    const response = await fetch(`https://${host}/api/domain-check/`, { cache: "no-store", signal: AbortSignal.timeout(8_000) });
     const body = (await response.json()) as { app?: string; domain?: string };
     return body.app === siteHost ? { here: true, domain: body.domain ?? "" } : { here: false, domain: "" };
   } catch {
@@ -61,24 +61,51 @@ async function reach(host: string) {
   }
 }
 
+// One answer is not enough: while DNS changes spread, the same domain answers one time and not the next.
+const TRIES = 5;
+const PAUSE = 2_000;
+
 export function ConnectionCheck({ locale, name, sub }: { locale: Locale; name: string; /** Empty when the name is not a subdomain. */ sub: string }) {
   const t = domainsText[locale].check;
-  const [busy, setBusy] = useState(false);
+  /** The attempt being made; zero while at rest. */
+  const [attempt, setAttempt] = useState(0);
   const [lines, setLines] = useState<Line[]>([]);
-  const [connected, setConnected] = useState<boolean>();
+  const [connected, setConnected] = useState<State>();
+
+  // A subdomain is a single record: there is no "www" of it to look at.
+  const attemptOnce = () => Promise.all([checkDns(name).catch(() => null), reach(name), sub ? null : reach(`www.${name}`)]);
 
   async function run() {
-    // A subdomain is a single record: there is no "www" of it to look at.
-    setBusy(true);
     setLines([]);
     setConnected(undefined);
-    const [dns, root, www] = await Promise.all([checkDns(name).catch(() => null), reach(name), sub ? null : reach(`www.${name}`)]);
-    const answers = Boolean(root?.here) && root?.domain === name;
+    const tries: Awaited<ReturnType<typeof attemptOnce>>[] = [];
+    for (let n = 1; n <= TRIES; n++) {
+      setAttempt(n);
+      if (n > 1) await new Promise((resolve) => setTimeout(resolve, PAUSE));
+      tries.push(await attemptOnce());
+    }
+    const answered = tries.filter(([, root]) => root?.here && root.domain === name).length;
+    const answers = answered > 0;
+    const stable = answered === TRIES;
+    // What was seen on any attempt: different servers may give different records.
+    const seen = tries.flatMap(([dns]) => (dns ? [dns] : []));
+    const union = (pick: (d: (typeof seen)[number]) => string[]) => [...new Set(seen.flatMap(pick))];
+    const dns = seen.length
+      ? {
+          root: { a: union((d) => d.root.a), aaaa: union((d) => d.root.aaaa) },
+          www: { a: union((d) => d.www.a), aaaa: union((d) => d.www.aaaa) },
+          site: { a: union((d) => d.site.a), aaaa: union((d) => d.site.aaaa) },
+          ip: union((d) => d.ip),
+          caa: seen.some((d) => d.caa),
+        }
+      : null;
+    const root = tries.map(([, r]) => r);
     const line = (state: State, title: string, detail: string): Line => ({ state, title, detail: detail.replaceAll("{domain}", name) });
     const found: Line[] = [
-      answers ? line("ok", t.https, t.httpsOk)
-        : root?.here ? line("bad", t.https, t.httpsName)
-        : root ? line("bad", t.https, t.httpsOther)
+      stable ? line("ok", t.https, t.httpsOk)
+        : answers ? line("warn", t.https, t.httpsSome.replace("{n}", String(answered)).replace("{total}", String(TRIES)))
+        : root.some((r) => r?.here) ? line("bad", t.https, t.httpsName)
+        : root.some(Boolean) ? line("bad", t.https, t.httpsOther)
         : line("bad", t.https, t.httpsNone),
     ];
     if (dns) {
@@ -86,9 +113,12 @@ export function ConnectionCheck({ locale, name, sub }: { locale: Locale; name: s
       for (const [title, records, main] of sub ? [root] : [root, [t.www, dns.www, false] as const]) {
         const values = records.a.join(", ");
         const matches = records.a.some((ip) => dns.site.a.includes(ip));
-        const reached = main ? answers : Boolean(www?.here);
+        const reached = main ? answers : tries.some(([, , www]) => www?.here);
+        // An old record beside the right one makes the domain work only now and then.
+        const extra = records.a.filter((ip) => !dns.site.a.includes(ip));
         found.push(
           !records.a.length ? line(main ? "bad" : "warn", title, t.noRecord.replace("{ip}", dns.ip.join(", ")))
+            : matches && extra.length && !stable ? line("warn", title, t.extra.replace("{found}", extra.join(", ")).replace("{ip}", dns.ip.join(", ")))
             : matches ? line("ok", title, t.points.replace("{found}", values))
             : reached ? line("ok", title, t.proxied.replace("{found}", values))
             : line(main ? "bad" : "warn", title, t.elsewhere.replace("{found}", values).replace("{ip}", dns.ip.join(", "))),
@@ -101,17 +131,17 @@ export function ConnectionCheck({ locale, name, sub }: { locale: Locale; name: s
       found.push(line("warn", sub ? domainsText[locale].recordOf.replace("{sub}", sub) : t.root, t.noDns));
     }
     setLines(found);
-    setConnected(answers);
-    setBusy(false);
+    setConnected(stable ? "ok" : answers ? "warn" : "bad");
+    setAttempt(0);
   }
 
   return (
     <>
       <p>{t.intro.replace("{domain}", name)}</p>
-      <button type="button" disabled={busy} className="btn btn-brand mt-3 cursor-pointer disabled:opacity-60" onClick={run}>{busy ? t.checking : t.run}</button>
+      <button type="button" disabled={attempt > 0} className="btn btn-brand mt-3 cursor-pointer disabled:opacity-60" onClick={run}>{attempt ? t.checking.replace("{n}", String(attempt)).replace("{total}", String(TRIES)) : t.run}</button>
       <div aria-live="polite">
-        {connected !== undefined && (
-          <p className={`mt-3 rounded-xl px-4 py-3 text-lg font-bold ${connected ? marks.ok[1] : marks.bad[1]}`}>{connected ? t.connected : t.notConnected}</p>
+        {connected && (
+          <p className={`mt-3 rounded-xl px-4 py-3 text-lg font-bold ${marks[connected][1]}`}>{{ ok: t.connected, warn: t.unstable, bad: t.notConnected }[connected]}</p>
         )}
         <ul className="mt-3 grid gap-3">
           {lines.map((l) => (

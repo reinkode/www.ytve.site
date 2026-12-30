@@ -53,11 +53,13 @@ export async function DomainsView({ locale, selected, error }: { locale: Locale;
                     <td className="py-2 pr-3 font-semibold">A</td>
                     <td className="pr-3 font-semibold">{host}</td>
                     <td className="pr-3">{address ? <span className="flex flex-wrap items-center gap-2"><code className="rounded bg-mist px-2">{address}</code><CopyButton value={address} label={t.copy} done={t.copied} /></span> : t.dns.unknown}</td>
+                    <td className="pr-3 font-semibold">300</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          <p className="mt-2 text-sm"><strong>{t.dns.ttlTitle}.</strong> {t.dns.ttlWhy}</p>
           <p className="mt-2 text-sm text-muted">{t.dns.hint}</p>
           <details className="mt-3">
             <summary className="cursor-pointer font-semibold">{t.special}</summary>
