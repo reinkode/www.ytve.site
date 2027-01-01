@@ -69,6 +69,10 @@ const topics = {
     en: ["Conversions", "Actions done after a click: on this website by themselves, on another one if you add the code there.", "Without the code, nothing from another website can be known. A visitor is matched to a click of the same day.", "Turn on conversion tracking in the link and, for another website, copy the code it gives you."],
     es: ["Conversiones", "Acciones hechas después de un clic: en esta web solas, y en otra si pones allí el código.", "Sin el código no se puede saber nada de otra web. Un visitante se asocia a un clic del mismo día.", "Activa la medición en el enlace y, si es otra web, copia el código que te da."],
   },
+  compare: {
+    en: ["Comparison", "Puts up to four links, or names of a link, side by side for the chosen period: totals and clicks per day.", "A name only counts the clicks that came through it; older clicks count under the main name. Robots are left out.", "Pick two or more and press Compare. On a link with aliases, “Compare its names” fills them in."],
+    es: ["Comparación", "Pone hasta cuatro enlaces, o nombres de un enlace, lado a lado en el periodo elegido: totales y clics por día.", "Un nombre solo cuenta los clics que llegaron por él; los antiguos cuentan en el principal. Los robots no cuentan.", "Elige dos o más y pulsa Comparar. En un enlace con alias, «Comparar sus nombres» los rellena."],
+  },
   addDomain: {
     en: ["Add a domain", "Registers a domain or subdomain you own so that it serves your short links.", "If it already has a website, that website stops being shown once the DNS points here.", "Write just the name, such as go.yourdomain.com, and add it. Then follow its steps."],
     es: ["Añadir un dominio", "Registra un dominio o subdominio tuyo para que sirva tus enlaces cortos.", "Si ya tiene una web, dejará de mostrarse cuando el DNS apunte aquí.", "Escribe solo el nombre, como ir.tudominio.com, y añádelo. Después sigue sus pasos."],

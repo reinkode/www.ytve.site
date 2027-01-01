@@ -53,7 +53,10 @@ export async function findByAddress(name: string) {
 }
 
 /** Gives a link another short name; what was counted follows it. */
-export async function renameShortlink(from: string, to: string) {
+export async function renameShortlink(from: string, to: string, keptAsAlias = false) {
+  // Clicks stay with the name they came through.
+  if (keptAsAlias) await db("UPDATE events SET alias = ? WHERE slug = ? AND alias = '' AND type IN ('click', 'external')", [from, from]);
+  await db("UPDATE events SET alias = '' WHERE slug = ? AND alias = ? AND type IN ('click', 'external')", [from, to]);
   await db("UPDATE shortlinks SET slug = ? WHERE slug = ?", [to, from]);
   await db("UPDATE events SET slug = ?, path = ? WHERE slug = ? AND type IN ('click', 'external')", [to, `/${to}`, from]);
   await db("UPDATE robots SET path = ? WHERE path IN (?, ?)", [`/${to}`, `/${from}`, `/${from}/`]);

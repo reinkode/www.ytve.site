@@ -41,7 +41,7 @@ export async function shortlinkRedirect(request: NextRequest, event: NextFetchEv
           target = tracked.toString();
         }
         const domain = await requestDomain(request.headers);
-        event.waitUntil(recordEvent(request.headers, "click", { path: `/${link.slug}`, slug: link.slug, referrer, query, clid, domain }));
+        event.waitUntil(recordEvent(request.headers, "click", { path: `/${link.slug}`, slug: link.slug, alias: link.slug === slug ? "" : slug, referrer, query, clid, domain }));
       }
     }
     // Aliases are counted as the link itself.

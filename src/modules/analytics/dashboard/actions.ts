@@ -107,7 +107,7 @@ export async function saveLink(form: FormData) {
   const status = Number(field("status"));
   const domain = field("domain", 253);
   const known = await listDomains();
-  if (old && slug !== old.slug) await renameShortlink(old.slug, slug);
+  if (old && slug !== old.slug) await renameShortlink(old.slug, slug, aliases.includes(old.slug));
   await saveShortlink(
     {
       ...addresses, slug, domain: known.includes(domain) ? domain : "", aliases: aliases.join(","), alias_utms: Object.keys(aliasUtms).length ? JSON.stringify(aliasUtms) : "", workspace: old?.workspace ?? context.workspace?.id ?? "", title: field("title", 150), folder: field("folder", 80),

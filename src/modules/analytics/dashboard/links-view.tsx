@@ -4,7 +4,9 @@ import type { Locale } from "../config";
 import { contextLinks, type Context } from "../server/context";
 import { listDomains } from "../server/domains";
 import { locate, placeLookup } from "../server/geo";
-import { allDays, getLinkReport, getReport, lastDays, type Filter } from "../server/report";
+import { aliasesOf } from "../shared/link-url";
+import { CompareView, compareOptions, compareSlots } from "./compare-view";
+import { allDays, compareLinks, getLinkReport, getReport, lastDays, type Filter } from "../server/report";
 import { isExpired, targetUrl, type Shortlink } from "../server/shortlinks";
 import { ClickStream, Conversions } from "./links-activity";
 import { dayIn } from "../shared/time";
@@ -40,12 +42,22 @@ export async function LinksView({ locale, params, showIps, canSeeIps, canEdit, c
     value: params.param && params.value ? params.value : undefined,
     ip: (canSeeIps && params.ip) || undefined,
   };
-  const narrowed = (f: Filter) => Object.fromEntries(Object.entries({ param: f.param, value: f.value, ip: f.ip }).filter((entry): entry is [string, string] => Boolean(entry[1])));
+  // The names of the chosen link, to look at one alone.
+  const chosenLink = links.find((l) => l.slug === selected);
+  const names = chosenLink ? [chosenLink.slug, ...aliasesOf(chosenLink)] : [];
+  if (params.alias && names.length > 1 && names.includes(params.alias)) filter.alias = params.alias;
+  const options = compareOptions(locale, links.map((l) => ({ slug: l.slug, names: [l.slug, ...aliasesOf(l)] })));
+  const picked = compareSlots.map((slot) => params[slot] ?? "").filter((value, i, all) => value && all.indexOf(value) === i && options.some((o) => o.value === value));
+  const comparing = Object.fromEntries(picked.map((value, i) => [compareSlots[i], value]));
+  const narrowed = (f: Filter) => Object.fromEntries(Object.entries({ param: f.param, value: f.value, ip: f.ip, alias: f.alias }).filter((entry): entry is [string, string] => Boolean(entry[1])));
   const report = await getReport(range, local, filter, undefined,
     { site: false, include: selected ? [selected] : slugs, links: slugs, since: live ? new Date(Date.now() - 30 * 60_000).toISOString() : undefined });
   const clicks = await getLinkReport(range, local, slugs, selected, live, filter);
+  const compared = picked.length > 1
+    ? await compareLinks(range, local, slugs, picked.map((value) => ({ slug: value.split(":")[0], name: value.split(":")[1] })), live ? new Date(Date.now() - 30 * 60_000).toISOString() : "")
+    : undefined;
   const expired = new Set((await Promise.all(links.map(async (l) => ((await isExpired(l)) ? l.slug : "")))).filter(Boolean));
-  const href = (extra: Record<string, string>) => `/dashboard/?${new URLSearchParams({ view: "links", ...period, ...extra })}`;
+  const href = (extra: Record<string, string>) => `/dashboard/?${new URLSearchParams({ view: "links", ...period, ...comparing, ...extra })}`;
   const place = await placeLookup(locale, [...clicks.stream, ...clicks.conversions].map((row) => row.ip));
   const where = (ip: string) => {
     const p = place(ip);
@@ -56,13 +68,14 @@ export async function LinksView({ locale, params, showIps, canSeeIps, canEdit, c
   const stream = clicks.stream.map((row) => ({ ...row, ...where(row.ip), ip: showIps ? row.ip : "" }));
   const conversions = clicks.conversions.map(({ ip, ...row }) => ({ ...row, ...where(ip) }));
   // Changing the period keeps the link being looked at.
-  const linksHref = (next: Record<string, string>) => `/dashboard/?${new URLSearchParams({ view: "links", ...next, ...(selected && { link: selected }), ...narrowed(filter) })}`;
+  const linksHref = (next: Record<string, string>) => `/dashboard/?${new URLSearchParams({ view: "links", ...next, ...comparing, ...(selected && { link: selected }), ...narrowed(filter) })}`;
   // The report filters by address too, which here means choosing a link.
   const reportHref = (next: Filter) => {
     const link = next.path ? next.path.slice(1) : selected;
-    return `${href({ ...(link && { link }), ...narrowed(next) })}#link-stats`;
+    // A name belongs to its link: choosing another link leaves it behind.
+    return `${href({ ...(link && { link }), ...narrowed({ ...next, alias: link === selected ? next.alias : undefined }) })}#link-stats`;
   };
-  const active = [filter.param && `${filter.param}=${filter.value}`, filter.ip && `IP ${showIps ? filter.ip : "••••••"}`].filter(Boolean).join(" · ");
+  const active = [filter.alias && `/${filter.alias}`, filter.param && `${filter.param}=${filter.value}`, filter.ip && `IP ${showIps ? filter.ip : "••••••"}`].filter(Boolean).join(" · ");
   const s = text[locale];
 
   return (
@@ -97,17 +110,33 @@ export async function LinksView({ locale, params, showIps, canSeeIps, canEdit, c
         <Form key={`${range.from}-${range.to}`} action="/dashboard/" className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="view" value="links" />
           {selected && <input type="hidden" name="link" value={selected} />}
-          {Object.entries(narrowed(filter)).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
+          {Object.entries({ ...comparing, ...narrowed(filter) }).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
           <label>{s.from}<input type="date" name="from" required max={today} defaultValue={range.from} className={date} /></label>
           <label>{s.to}<input type="date" name="to" required max={today} defaultValue={range.to} className={date} /></label>
           <button type="submit" className="cursor-pointer rounded-md border-2 border-navy bg-navy px-4 py-2 text-white">{s.showRange}</button>
         </Form>
       </div>
 
+      <CompareView locale={locale} options={options} picked={picked} data={compared} clear={`/dashboard/?${new URLSearchParams({ view: "links", ...period, ...(selected && { link: selected }), ...narrowed(filter) })}#compare`}
+        hidden={{ view: "links", ...period, ...(selected && { link: selected }), ...narrowed(filter) }} />
+
       <h2 id="link-stats" className="mt-8 text-3xl font-bold">
         {selected ? t.of.replace("{slug}", selected) : t.allStats}
         {selected && <a href={href({})} className="ml-3 font-sans text-base font-normal underline underline-offset-4">{t.allStats}</a>}<Help topic="linkStats" locale={locale} />
       </h2>
+      {names.length > 1 && (
+        <nav className="mt-3 flex flex-wrap items-center gap-2 text-base">
+          {[undefined, ...names].map((name) => (
+            <Link prefetch={false} key={name ?? ""} href={`/dashboard/?${new URLSearchParams({ view: "links", ...period, ...comparing, link: selected!, ...narrowed({ ...filter, alias: name }) })}#link-stats`} aria-current={name === filter.alias ? "page" : undefined}
+              className="rounded-full border border-[#6d28d9]/40 px-3 py-1 aria-[current=page]:bg-[#6d28d9] aria-[current=page]:text-white">
+              {name ? `/${name}` : locale === "es" ? "Todo el enlace" : "Whole link"}
+            </Link>
+          ))}
+          <a href={`/dashboard/?${new URLSearchParams({ view: "links", ...period, link: selected!, ...Object.fromEntries(names.slice(0, compareSlots.length).map((name, i) => [compareSlots[i], `${selected}:${name}`])) })}#compare`} className="underline underline-offset-4">
+            {locale === "es" ? "Comparar sus nombres" : "Compare its names"}
+          </a>
+        </nav>
+      )}
       {active && (
         <p className="mt-3 text-base">
           {s.showing} <strong>{active}</strong>{" "}

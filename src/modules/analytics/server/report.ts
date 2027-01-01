@@ -10,7 +10,10 @@ const LIMIT = 50_000;
 export const utmKeys = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"];
 
 export type Ranking = { label: string; value: number; name?: string; flag?: string }[];
-export type Filter = { path?: string; param?: string; value?: string; ip?: string };
+export type Filter = { path?: string; param?: string; value?: string; ip?: string; /** One name of a short link. */ alias?: string };
+
+/** The name a click came through: an alias, or the link's own. */
+const nameOf = (row: Row) => String(row.alias || row.slug || "");
 
 function ranking(labels: string[], top = 8): Ranking {
   const counts = new Map<string, number>();
@@ -97,7 +100,7 @@ const isRobot = (row: Row) => isHostingRobot(String(row.ip ?? ""), paramsOf(row)
 const uniqueIps = (rows: Row[]) => new Set(rows.map((row) => String(row.ip ?? "")).filter(Boolean)).size;
 
 const matches = (row: Row, filter: Filter) =>
-  (!filter.path || row.path === filter.path) && (!filter.ip || row.ip === filter.ip) && (!filter.param || paramsOf(row)[filter.param] === filter.value);
+  (!filter.path || row.path === filter.path) && (!filter.ip || row.ip === filter.ip) && (!filter.param || paramsOf(row)[filter.param] === filter.value) && (!filter.alias || nameOf(row) === filter.alias);
 
 /** Visits in each of the last 30 minutes, oldest first. */
 function perMinute(rows: Row[]) {
@@ -172,7 +175,7 @@ export async function getReport(range: Range, local: Local, filter: Filter = {},
   const params = views.map(paramsOf);
 
   // Robots have no visitor or parameters, so a parameter filter leaves none.
-  const robotRows = filter.param
+  const robotRows = filter.param || filter.alias
     ? []
     : localRows(await db(`SELECT created_at, name, path, ip FROM robots WHERE day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, span(range.from, range.to)), range.from, range.to, local)
         .filter((row) => countsRobot(row, pages, scope) && (!filter.path || row.path === filter.path) && (!filter.ip || row.ip === filter.ip));
@@ -260,6 +263,14 @@ export async function deleteStatistics(what: Erase, slugs: string[]) {
   await db(paths.length ? `DELETE FROM robots WHERE path NOT IN (${marks})` : "DELETE FROM robots", paths);
 }
 
+/**
+ * The click a goal followed. One reported from another website names it; one on this website is
+ * matched to the visitor's last click before it (clicks are newest first).
+ */
+const clickOf = (goal: Row, clicks: Row[], slugs: string[]) =>
+  goal.type === "external" ? (slugs.includes(String(goal.slug)) ? goal : undefined)
+    : clicks.find((row) => row.visitor === goal.visitor && String(row.created_at) <= String(goal.created_at));
+
 /** What is particular to short links: clicks per link, the click stream and the conversions. */
 export async function getLinkReport(range: Range, local: Local, slugs: string[], slug?: string, live = false, filter: Filter = {}) {
   // The live view is the same report, of the last 30 minutes only.
@@ -268,19 +279,19 @@ export async function getLinkReport(range: Range, local: Local, slugs: string[],
   const rows = localRows(await db(`SELECT * FROM events WHERE type = 'click' AND day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, span(range.from, range.to)), range.from, range.to, local)
     // Only the links being looked at: in a workspace, its own.
     .filter((row) => !isRobot(row) && recent(row) && slugs.includes(String(row.slug)));
-  const wantedClick = (row: Row) => (!slug || row.slug === slug) && matches(row, { param: filter.param, value: filter.value, ip: filter.ip });
+  const wantedClick = (row: Row) => (!slug || row.slug === slug) && matches(row, { param: filter.param, value: filter.value, ip: filter.ip, alias: filter.alias });
   const chosen = rows.filter(wantedClick);
 
   // Robots that opened a link are logged apart; they are listed but never counted as clicks.
   const wanted = new Set(slug ? [slug] : slugs);
-  const bots = filter.param ? [] : localRows(await db(`SELECT created_at, name, path, ip FROM robots WHERE day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, span(range.from, range.to)), range.from, range.to, local)
+  const bots = filter.param || filter.alias ? [] : localRows(await db(`SELECT created_at, name, path, ip FROM robots WHERE day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, span(range.from, range.to)), range.from, range.to, local)
     .filter((row) => recent(row) && (!filter.ip || row.ip === filter.ip))
     .map((row) => ({ row, slug: String(row.path).replace(/^\/|\/$/g, "").toLowerCase() }))
     .filter((bot) => wanted.has(bot.slug));
   const utmOf = (row: Row) => String(paramsOf(row).utm_source ?? "");
   const stream = [
-    ...chosen.map((row) => ({ slug: String(row.slug), at: String(row.created_at), robot: "", domain: String(row.domain ?? ""), ip: String(row.ip ?? ""), referrer: String(row.referrer ?? ""), utm: utmOf(row), browser: String(row.browser), device: String(row.device) })),
-    ...bots.map(({ row, slug }) => ({ slug, at: String(row.created_at), robot: String(row.name), domain: "", ip: String(row.ip ?? ""), referrer: "", utm: "", browser: "", device: "" })),
+    ...chosen.map((row) => ({ slug: String(row.slug), name: nameOf(row), at: String(row.created_at), robot: "", domain: String(row.domain ?? ""), ip: String(row.ip ?? ""), referrer: String(row.referrer ?? ""), utm: utmOf(row), browser: String(row.browser), device: String(row.device) })),
+    ...bots.map(({ row, slug }) => ({ slug, name: slug, at: String(row.created_at), robot: String(row.name), domain: "", ip: String(row.ip ?? ""), referrer: "", utm: "", browser: "", device: "" })),
   ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 500);
 
   // A conversion is a goal reached on this site by someone who clicked a link earlier that day.
@@ -289,11 +300,8 @@ export async function getLinkReport(range: Range, local: Local, slugs: string[],
   const converters = new Set<unknown>();
   const clicked = new Set(chosen.map((row) => row.visitor));
   const conversions = goals.flatMap((goal) => {
-    // One reported from another website names its click; one on this website is matched to the
-    // visitor's last click before it (clicks are newest first).
     const external = goal.type === "external";
-    const click = external ? (slugs.includes(String(goal.slug)) ? goal : undefined)
-      : rows.find((row) => row.visitor === goal.visitor && String(row.created_at) <= String(goal.created_at));
+    const click = clickOf(goal, rows, slugs);
     if (!click || !wantedClick(click)) return [];
     // The rate is about the people who clicked in this period.
     if (clicked.has(goal.visitor)) converters.add(goal.visitor);
@@ -305,5 +313,42 @@ export async function getLinkReport(range: Range, local: Local, slugs: string[],
     conversions,
     converted: converters.size,
     perLink: new Map(ranking(rows.map((row) => String(row.slug)), 1000).map((r) => [r.label, r.value])),
+  };
+}
+
+/** A whole link, or one of its names. */
+export type Compared = { slug: string; name?: string };
+
+/** The same figures for several links or names, day by day, to put them side by side. */
+export async function compareLinks(range: Range, local: Local, slugs: string[], items: Compared[], since = "") {
+  const length = Math.round((Date.parse(range.to) - Date.parse(range.from)) / DAY) + 1;
+  const dates = Array.from({ length }, (_, i) => dayOf(Date.parse(range.from) + i * DAY));
+  const read = async (types: string) => localRows(await db(`SELECT * FROM events WHERE type IN (${types}) AND day >= ? AND day <= ? ORDER BY id DESC LIMIT ${LIMIT}`, span(range.from, range.to)), range.from, range.to, local)
+    .filter((row) => !isRobot(row) && String(row.created_at) >= since);
+  const clicks = (await read("'click'")).filter((row) => slugs.includes(String(row.slug)));
+  const goals = (await read("'lead', 'subscribe', 'video', 'external'")).flatMap((goal) => {
+    const click = clickOf(goal, clicks, slugs);
+    return click ? [{ click, visitor: String(goal.visitor) }] : [];
+  });
+  const wanted = (item: Compared) => (row: Row) => row.slug === item.slug && (!item.name || nameOf(row) === item.name);
+
+  return {
+    dates,
+    results: items.map((item) => {
+      const rows = clicks.filter(wanted(item));
+      const visitors = new Set(rows.map((row) => String(row.visitor)));
+      const done = goals.filter((goal) => wanted(item)(goal.click));
+      const perDay = new Map<string, number>();
+      for (const row of rows) perDay.set(String(row.day), (perDay.get(String(row.day)) ?? 0) + 1);
+      return {
+        clicks: rows.length,
+        visitors: visitors.size,
+        ips: uniqueIps(rows),
+        conversions: done.length,
+        converted: new Set(done.map((goal) => goal.visitor).filter((visitor) => visitors.has(visitor))).size,
+        source: ranking(rows.map((row) => String(row.source || row.referrer || "(direct)")), 1)[0]?.label ?? "",
+        daily: dates.map((day) => perDay.get(day) ?? 0),
+      };
+    }),
   };
 }

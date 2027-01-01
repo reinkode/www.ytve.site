@@ -621,6 +621,7 @@ export function LinkList({ locale, links, base, open, selected, canEdit }: { loc
                         <li key={alias} className="flex flex-wrap items-center gap-2">
                           <span className="rounded-full bg-[#6d28d9] px-2 text-xs font-semibold text-white">alias</span>
                           <span className="break-all font-semibold">/{alias}</span>
+                          <Link href={`${base}&link=${link.slug}&alias=${alias}#link-stats`} prefetch={false} className="font-semibold underline underline-offset-4">{t.stats}</Link>
                           {aliasUtmsOf(link)[alias] && <span className="break-all text-muted">{[...new URLSearchParams(aliasUtmsOf(link)[alias])].map(([key, value]) => `${key}=${value}`).join(" · ")}</span>}
                           <CopyButton value={`${linkBase(link.domain)}/${alias}`} label={<><Icon name="copy" /><span className="sr-only">{t.copy}</span></>} done={<><Icon name="check" className="size-4 text-[#006300]" /><span className="sr-only">{t.copied}</span></>} />
                         </li>

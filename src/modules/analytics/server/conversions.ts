@@ -24,10 +24,10 @@ export async function recordConversion({ clid, goal, value, currency, order }: C
     const now = new Date().toISOString();
     // Everything about the person is what was already known from the click.
     await db(
-      `INSERT INTO events (day, created_at, type, path, lang, referrer, source, medium, campaign, device, browser, visitor, slug, params, ip, browser_lang, clid, goal, value, ref)
-       VALUES (?, ?, 'external', ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO events (day, created_at, type, path, lang, referrer, source, medium, campaign, device, browser, visitor, slug, params, ip, browser_lang, clid, goal, value, ref, alias)
+       VALUES (?, ?, 'external', ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [now.slice(0, 10), now, click.path, click.referrer, click.source, click.medium, click.campaign, click.device, click.browser,
-        click.visitor, click.slug, click.params, click.ip, click.browser_lang, clid, name, money, ref].map((v) => String(v ?? "")),
+        click.visitor, click.slug, click.params, click.ip, click.browser_lang, clid, name, money, ref, click.alias].map((v) => String(v ?? "")),
     );
     announce({ type: "external", path: String(click.path) });
   } catch (error) {
