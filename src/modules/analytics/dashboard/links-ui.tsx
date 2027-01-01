@@ -554,9 +554,9 @@ function Description({ text, more, less }: { text: string; more: string; less: s
     return () => watch.disconnect();
   }, [text, open]);
   return (
-    <p className="mt-1 flex items-baseline gap-2 text-base">
+    <p className="mt-1 flex items-baseline gap-2 text-xs text-muted">
       <span ref={line} className={`min-w-0 ${open ? "whitespace-pre-line break-words" : "truncate"}`}>{text}</span>
-      {(cut || open) && <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="shrink-0 cursor-pointer text-sm font-semibold underline underline-offset-4 hover:text-brand">{open ? less : more}</button>}
+      {(cut || open) && <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="shrink-0 cursor-pointer font-semibold underline underline-offset-4 hover:text-brand">{open ? less : more}</button>}
     </p>
   );
 }
