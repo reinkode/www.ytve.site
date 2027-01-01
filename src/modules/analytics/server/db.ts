@@ -70,6 +70,7 @@ async function connect(): Promise<Query> {
   await query("ALTER TABLE shortlinks ADD COLUMN domain VARCHAR(253) NOT NULL DEFAULT ''").catch(() => {});
   // A TEXT column cannot have a default, so it is empty (NULL) until the link is saved.
   await query("ALTER TABLE shortlinks ADD COLUMN alias_utms TEXT").catch(() => {});
+  await query("ALTER TABLE shortlinks ADD COLUMN description TEXT").catch(() => {});
   // The alias a click came through; empty for the link's own name.
   await query("ALTER TABLE events ADD COLUMN alias VARCHAR(64) NOT NULL DEFAULT ''").catch(() => {});
   await query("ALTER TABLE events ADD COLUMN domain VARCHAR(253) NOT NULL DEFAULT ''").catch(() => {});

@@ -110,7 +110,7 @@ export async function saveLink(form: FormData) {
   if (old && slug !== old.slug) await renameShortlink(old.slug, slug, aliases.includes(old.slug));
   await saveShortlink(
     {
-      ...addresses, slug, domain: known.includes(domain) ? domain : "", aliases: aliases.join(","), alias_utms: Object.keys(aliasUtms).length ? JSON.stringify(aliasUtms) : "", workspace: old?.workspace ?? context.workspace?.id ?? "", title: field("title", 150), folder: field("folder", 80),
+      ...addresses, slug, domain: known.includes(domain) ? domain : "", aliases: aliases.join(","), alias_utms: Object.keys(aliasUtms).length ? JSON.stringify(aliasUtms) : "", workspace: old?.workspace ?? context.workspace?.id ?? "", title: field("title", 150), description: field("description", 500), folder: field("folder", 80),
       tags: [...new Set(field("tags", 300).split(",").map((tag) => tag.trim().toLowerCase().slice(0, 30)).filter(Boolean))].slice(0, 10).join(","),
       params: cleanParams(field("params", 4000)),
       source: field("source"), medium: field("medium"), campaign: field("campaign"), term: field("term"), content: field("content"),

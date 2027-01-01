@@ -96,7 +96,7 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel, dom
   const t = linksText[locale];
   const from = editing ?? template;
   const [values, setValues] = useState<Record<string, string>>(() => ({
-    destination: from?.destination ?? "", slug: editing?.slug ?? "", title: from?.title ?? "", folder: from?.folder ?? "",
+    destination: from?.destination ?? "", slug: editing?.slug ?? "", title: from?.title ?? "", description: from?.description ?? "", folder: from?.folder ?? "",
     ios: from?.ios ?? "", android: from?.android ?? "",
     expires: from?.expires ?? "", max_clicks: from?.max_clicks ? String(from.max_clicks) : "", fallback: from?.fallback ?? "",
     status: String(from?.status ?? 302),
@@ -319,6 +319,9 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel, dom
             )}
           </span>
         </Field>
+        <Field id="link-description" label={t.description} hint={t.help.description} wide>
+          <textarea {...bind("description")} rows={2} maxLength={500} />
+        </Field>
         <Field id="link-tags" label={t.tags} hint={t.help.tags}>
           <span className="mt-1 flex flex-wrap items-center gap-2 rounded-md border-2 border-navy/20 bg-white px-2 py-1 focus-within:border-brand">
             {chosen.map((tag) => (
@@ -537,6 +540,27 @@ function Destination({ slug, target, open, locale }: { slug: string; target: str
   );
 }
 
+/** One line; "See more" appears only when the text does not fit in it. */
+function Description({ text, more, less }: { text: string; more: string; less: string }) {
+  const line = useRef<HTMLSpanElement>(null);
+  const [open, setOpen] = useState(false);
+  const [cut, setCut] = useState(false);
+  useEffect(() => {
+    const element = line.current;
+    if (!element || open) return;
+    const measure = () => setCut(element.scrollWidth > element.clientWidth || text.includes("\n"));
+    const watch = new ResizeObserver(measure);
+    watch.observe(element);
+    return () => watch.disconnect();
+  }, [text, open]);
+  return (
+    <p className="mt-1 flex items-baseline gap-2 text-base">
+      <span ref={line} className={`min-w-0 ${open ? "whitespace-pre-line break-words" : "truncate"}`}>{text}</span>
+      {(cut || open) && <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="shrink-0 cursor-pointer text-sm font-semibold underline underline-offset-4 hover:text-brand">{open ? less : more}</button>}
+    </p>
+  );
+}
+
 export function LinkList({ locale, links, base, open, selected, canEdit }: { locale: Locale; links: LinkItem[]; base: string; open: boolean; selected?: string; canEdit: boolean }) {
   const t = linksText[locale];
   const router = useRouter();
@@ -554,7 +578,7 @@ export function LinkList({ locale, links, base, open, selected, canEdit }: { loc
   const needle = search.trim().toLowerCase();
   const shown = links
     .filter((l) => (!inFolder || l.folder === inFolder) && (!withTag || tagsOf(l).includes(withTag))
-      && (!needle || `${l.slug} ${l.aliases} ${l.title} ${l.destination} ${l.folder} ${l.tags}`.toLowerCase().includes(needle)))
+      && (!needle || `${l.slug} ${l.aliases} ${l.title} ${l.description ?? ""} ${l.destination} ${l.folder} ${l.tags}`.toLowerCase().includes(needle)))
     .sort((a, b) => (order === "clicks" ? b.clicks - a.clicks : order === "name" ? a.slug.localeCompare(b.slug) : b.created_at.localeCompare(a.created_at)));
   const pick = (label: string, value: string, active: string, set: (v: string) => void, count: number) => (
     <button type="button" key={value} className={chip} aria-pressed={value === active} onClick={() => set(value === active ? "" : value)}>{label} <span className="opacity-60">{count}</span></button>
@@ -612,6 +636,7 @@ export function LinkList({ locale, links, base, open, selected, canEdit }: { loc
                     <Destination slug={link.slug} target={link.target} open={open} locale={locale} />
                   </span>
                 </p>
+                {link.description && <Description text={link.description} more={t.seeMore} less={t.seeLess} />}
                 <p className="break-all text-sm text-muted">→ {link.target}</p>
                 {link.aliases && (
                   <details className="mt-1 cursor-default text-sm">
