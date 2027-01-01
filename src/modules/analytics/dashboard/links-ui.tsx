@@ -282,11 +282,12 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel, dom
               <span className="block text-sm text-muted">{t.help.aliasUtm}</span>
               <span className="mt-2 grid gap-2 sm:grid-cols-2">
                 {utmFields.map((f) => (
-                  <label key={f} className="block text-sm font-semibold">{`utm_${f}`}
-                    <input name={`alias_utm_${f}`} className={field} maxLength={100} value={tags[f] ?? ""} placeholder={values[f]}
+                  <div key={f} className="text-sm font-semibold">
+                    <label htmlFor={`alias-${index}-${f}`}>{`utm_${f}`}</label><Help topic={`utm_${f}`} locale={locale} />
+                    <input id={`alias-${index}-${f}`} name={`alias_utm_${f}`} className={field} maxLength={100} value={tags[f] ?? ""} placeholder={values[f]}
                       onChange={(event) => setAliasTags((list) => { const next = [...list]; next[index] = { ...next[index], [f]: event.target.value }; return next; })}
                       onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} />
-                  </label>
+                  </div>
                 ))}
               </span>
               {arrives && <span className="mt-2 block break-all text-sm text-muted">{t.preview}: {arrives}</span>}

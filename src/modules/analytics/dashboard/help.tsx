@@ -2,11 +2,12 @@
 // A native popover: it needs no script, and closes with Esc or a click outside.
 import { useId } from "react";
 import type { Locale } from "../config";
-import { helpHeadings, helpTopics, type HelpTopic } from "./help-text";
+import { fieldHeadings, helpHeadings, helpTopics, type HelpTopic } from "./help-text";
 
 export function Help({ topic, locale }: { topic: HelpTopic; locale: Locale }) {
   const id = useId();
   const [title, ...parts] = helpTopics[topic][locale];
+  const headings = topic.startsWith("utm_") ? fieldHeadings[locale] : helpHeadings[locale].parts;
   return (
     <>
       <button type="button" popoverTarget={id} aria-label={`${title}: ${helpHeadings[locale].open}`} title={helpHeadings[locale].open}
@@ -17,7 +18,7 @@ export function Help({ topic, locale }: { topic: HelpTopic; locale: Locale }) {
         <span className="block text-xl font-bold">{title}</span>
         {parts.map((text, index) => (
           <span key={index} className="mt-3 block">
-            <span className="block text-sm font-bold text-brand uppercase">{helpHeadings[locale].parts[index]}</span>
+            <span className="block text-sm font-bold text-brand uppercase">{headings[index]}</span>
             <span className="block">{text}</span>
           </span>
         ))}

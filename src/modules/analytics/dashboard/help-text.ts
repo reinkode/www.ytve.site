@@ -8,7 +8,33 @@ export const helpHeadings: Record<Locale, { open: string; close: string; parts: 
   es: { open: "Cómo funciona", close: "Cerrar", parts: ["Cómo funciona", "Qué puede suceder", "Cómo usarlo"] },
 };
 
+/** Headings of the boxes that explain a field. */
+export const fieldHeadings: Record<Locale, [string, string, string]> = {
+  en: ["What goes here", "How to write it", "Examples"],
+  es: ["Qué va aquí", "Cómo se escribe", "Ejemplos"],
+};
+
 const topics = {
+  utm_source: {
+    en: ["utm_source", "The place the click comes from: the platform, website or list.", "Write only the value, without “utm_…=” or “?”. Use lowercase, no accents, and - or _ instead of spaces: analytics tools count “YouTube” and “youtube” as two different values. Empty keeps the link’s own value.", "youtube · instagram · tiktok · newsletter · whatsapp"],
+    es: ["utm_source", "El lugar de donde llega el clic: la plataforma, web o lista.", "Escribe solo el valor, sin «utm_…=» ni «?». En minúsculas, sin acentos y con - o _ en vez de espacios: las herramientas de analítica cuentan «YouTube» y «youtube» como dos distintos. Vacío deja el valor del enlace.", "youtube · instagram · tiktok · boletin · whatsapp"],
+  },
+  utm_medium: {
+    en: ["utm_medium", "The kind of channel or format that carries the link.", "Write only the value, without “utm_…=” or “?”. Use lowercase, no accents, and - or _ instead of spaces: analytics tools count “YouTube” and “youtube” as two different values. Empty keeps the link’s own value.", "video · short · bio · story · email · cpc (paid ads)"],
+    es: ["utm_medium", "El tipo de canal o formato que lleva el enlace.", "Escribe solo el valor, sin «utm_…=» ni «?». En minúsculas, sin acentos y con - o _ en vez de espacios: las herramientas de analítica cuentan «YouTube» y «youtube» como dos distintos. Vacío deja el valor del enlace.", "video · short · bio · historia · email · cpc (anuncios de pago)"],
+  },
+  utm_campaign: {
+    en: ["utm_campaign", "The name of the promotion or goal these clicks belong to. Use the same one in every place of that campaign.", "Write only the value, without “utm_…=” or “?”. Use lowercase, no accents, and - or _ instead of spaces: analytics tools count “YouTube” and “youtube” as two different values. Empty keeps the link’s own value.", "strategies_january · course_launch · black-friday-2027"],
+    es: ["utm_campaign", "El nombre de la promoción u objetivo al que pertenecen esos clics. Usa el mismo en todos los sitios de esa campaña.", "Escribe solo el valor, sin «utm_…=» ni «?». En minúsculas, sin acentos y con - o _ en vez de espacios: las herramientas de analítica cuentan «YouTube» y «youtube» como dos distintos. Vacío deja el valor del enlace.", "estrategias_enero · lanzamiento_curso · black-friday-2027"],
+  },
+  utm_term: {
+    en: ["utm_term", "The paid search word or audience that brought the click. Only useful with ads; otherwise leave it empty.", "Write only the value, without “utm_…=” or “?”. Use lowercase, no accents, and - or _ instead of spaces: analytics tools count “YouTube” and “youtube” as two different values. Empty keeps the link’s own value.", "faceless-channel · earn-on-youtube · beginners"],
+    es: ["utm_term", "La palabra de búsqueda pagada o el público que trajo el clic. Solo sirve con anuncios; si no, déjalo vacío.", "Escribe solo el valor, sin «utm_…=» ni «?». En minúsculas, sin acentos y con - o _ en vez de espacios: las herramientas de analítica cuentan «YouTube» y «youtube» como dos distintos. Vacío deja el valor del enlace.", "canal-sin-rostro · ganar-en-youtube · principiantes"],
+  },
+  utm_content: {
+    en: ["utm_content", "What tells apart two links that share everything else: the position, button or version.", "Write only the value, without “utm_…=” or “?”. Use lowercase, no accents, and - or _ instead of spaces: analytics tools count “YouTube” and “youtube” as two different values. Empty keeps the link’s own value.", "description · pinned-comment · blue-button · video-12"],
+    es: ["utm_content", "Lo que distingue dos enlaces iguales en todo lo demás: la posición, el botón o la versión.", "Escribe solo el valor, sin «utm_…=» ni «?». En minúsculas, sin acentos y con - o _ en vez de espacios: las herramientas de analítica cuentan «YouTube» y «youtube» como dos distintos. Vacío deja el valor del enlace.", "descripcion · comentario-fijado · boton-azul · video-12"],
+  },
   stats: {
     en: ["Stats", "Counts the visits to the website’s pages and what visitors do there. Your own visits and known robots are left out.", "Figures can be lower than those of other tools: robots are not counted, and someone who blocks scripts is not seen. A visitor is only recognised within one day.", "Choose a period, then click an address, source or tag to see only that. The buttons at the top show or hide IP addresses, robots and short link clicks."],
     es: ["Estadísticas", "Cuenta las visitas a las páginas de la web y lo que hacen allí. No cuentan tus propias visitas ni los robots conocidos.", "Las cifras pueden ser menores que en otras herramientas: los robots no cuentan y quien bloquea scripts no se ve. A un visitante solo se le reconoce dentro del mismo día.", "Elige un periodo y pulsa una dirección, fuente o etiqueta para ver solo eso. Los botones de arriba muestran u ocultan IP, robots y clics de enlaces cortos."],
