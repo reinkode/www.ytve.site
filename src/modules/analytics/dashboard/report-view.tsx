@@ -14,6 +14,7 @@ import { linksText } from "./links-text";
 import { Hint } from "./links-ui";
 import { text } from "./text";
 import { TrendChart } from "./visuals";
+import { Help } from "./help";
 
 const card = "relative rounded-2xl border border-navy/10 bg-white p-5 shadow-sm";
 
@@ -187,12 +188,12 @@ export function ReportView({ locale, report, locations, showIps, showBots, eye, 
         {report.addresses.length === 0 && <p className="mt-2 text-muted">{t.empty}</p>}
       </section>
 
-      <h2 className="mt-8 text-3xl font-bold">{t.utm}</h2>
+      <h2 className="mt-8 text-3xl font-bold">{t.utm}<Help topic="utm" locale={locale} /></h2>
       <div className="mt-3 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {report.utm.map((p) => <RankingCard key={p.key} titleKind={p.key} kind={p.key === "utm_source" ? "source" : undefined} title={p.key} data={p.data} empty={t.empty} href={byParam(p.key)} tip={tip(p.key)} />)}
       </div>
 
-      <h2 className="mt-8 text-3xl font-bold">{t.otherParams}</h2>
+      <h2 className="mt-8 text-3xl font-bold">{t.otherParams}<Help topic="otherParams" locale={locale} /></h2>
       {report.otherParams.length === 0 && <p className="mt-2 text-muted">{t.noParams}</p>}
       <div className="mt-3 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {report.otherParams.map((p) => <RankingCard key={p.key} titleKind={p.key} title={p.key} data={p.data} empty={t.empty} href={byParam(p.key)} tip={tip(p.key)} />)}

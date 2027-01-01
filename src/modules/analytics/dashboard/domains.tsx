@@ -6,6 +6,7 @@ import { dropDomain, saveDomain } from "./actions";
 import { ConfirmDialog } from "./confirm-dialog";
 import { activateDomain, checkDns, type Activation } from "./domain-actions";
 import { domainsText } from "./domains-text";
+import { Help } from "./help";
 
 const plain = "cursor-pointer rounded-md border border-navy/20 bg-white px-3 py-2 hover:border-brand hover:text-brand";
 
@@ -17,7 +18,7 @@ export function AddDomain({ locale }: { locale: Locale }) {
       <button type="button" className="btn btn-brand cursor-pointer" onClick={() => dialog.current?.showModal()}>+ {t.add}</button>
       <dialog ref={dialog} aria-label={t.add} className="rise m-auto w-[min(28rem,90vw)] rounded-2xl border border-navy/10 bg-white p-6 text-left text-navy shadow-2xl backdrop:bg-navy/60">
         <form action={saveDomain}>
-          <h3 className="text-2xl font-bold">{t.add}</h3>
+          <h3 className="text-2xl font-bold">{t.add}<Help topic="addDomain" locale={locale} /></h3>
           <label className="mt-3 block">{t.name}<input name="domain" required maxLength={253} autoCapitalize="none" spellCheck={false} placeholder={t.placeholder} className="mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2" /></label>
           <p className="mt-2 text-sm text-muted">{t.addHint}</p>
           <div className="mt-4 flex justify-end gap-3">

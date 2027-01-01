@@ -19,6 +19,7 @@ import type { Quiz } from "../server/store";
 import { removeQuizStats } from "./actions";
 import { DeleteStatsButton } from "./confirm-button";
 import { quizText } from "./text";
+import { Help } from "@/modules/analytics/dashboard/help";
 
 const card = "rounded-2xl border border-navy/10 bg-white p-5 shadow-sm";
 const date = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2 text-base";
@@ -75,7 +76,7 @@ export async function QuizStats({ locale, quizzes, shortlinks, stats, canEdit }:
       <AutoRefresh />
       <RememberPeriod value={new URLSearchParams(period).toString()} />
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 id="quiz-stats-title" className="text-3xl font-bold">{selected ? t.statsOf.replace("{name}", () => selected.name) : t.stats}</h2>
+        <h2 id="quiz-stats-title" className="text-3xl font-bold">{selected ? t.statsOf.replace("{name}", () => selected.name) : t.stats}<Help topic="quizStats" locale={locale} /></h2>
         {canEdit && (selected || canPurge) && (
           <DeleteStatsButton key={selected?.token ?? ""} action={removeQuizStats} token={selected?.token ?? ""} links={[...new Set(linked)]} className="cursor-pointer text-sm text-brand underline underline-offset-4"
             t={{ label: selected ? t.deleteStats : t.deleteAllStats, question: selected ? t.deleteStatsQuestion.replace("{name}", () => selected.name) : t.deleteAllStatsQuestion, cancel: t.cancel, confirm: t.deleteStatsButton, only: t.onlyQuiz, onlyHint: t.onlyQuizHint, also: t.quizAndLinks, alsoHint: t.quizAndLinksHint }} />
@@ -98,6 +99,7 @@ export async function QuizStats({ locale, quizzes, shortlinks, stats, canEdit }:
             </Link>
           ))}
           <Link prefetch={false} href={periodHref({ days: "all" })} aria-current={stats.period.all ? "page" : undefined} className={choice}>{s.all}</Link>
+          <Help topic="period" locale={locale} />
         </nav>
         <Form key={`${range.from}-${range.to}`} action="/dashboard/" className="flex flex-wrap items-end gap-2">
           {Object.entries({ view: "quizzes", ...chosen, ...narrowed(filter) }).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
@@ -116,7 +118,7 @@ export async function QuizStats({ locale, quizzes, shortlinks, stats, canEdit }:
       <ReportView locale={locale} report={report} locations={locations} showIps={showIps} showBots={showBots} eye={eye} bot={bot} filter={filter}
         href={reportHref} live={live} domains={domains.length ? report.domains : undefined} note={t.statsNote}>
         <section className={`mt-4 ${card}`}>
-          <h2 className="text-2xl font-bold">{t.byQuiz}</h2>
+          <h2 className="text-2xl font-bold">{t.byQuiz}<Help topic="byQuiz" locale={locale} /></h2>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[36rem] text-left text-base tabular-nums">
               <thead><tr><th className="py-2">{t.quiz}</th><th className="text-right">{t.linkClicks}</th><th className="text-right">{s.views}</th><th className="text-right">{s.visitors}</th><th className="text-right">{t.completed}</th><th className="text-right">{s.conversion}</th></tr></thead>

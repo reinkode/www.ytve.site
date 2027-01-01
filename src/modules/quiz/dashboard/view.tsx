@@ -19,6 +19,7 @@ import { ConfirmButton, DeleteQuizButton } from "./confirm-button";
 import { PlayButton } from "./play-button";
 import { QuizStats } from "./stats";
 import { quizText } from "./text";
+import { Help } from "@/modules/analytics/dashboard/help";
 
 // The same colours as active and paused links.
 const states = { active: "bg-[#006300]/10 text-[#006300]", paused: "bg-[#b45309]/10 text-[#b45309]" };
@@ -41,7 +42,7 @@ export async function QuizzesView({ locale, canEdit, stats }: { locale: Locale; 
 
   return (
     <section aria-labelledby="quizzes-title">
-      <h2 id="quizzes-title" className="mt-4 text-3xl font-bold">{t.title}</h2>
+      <h2 id="quizzes-title" className="mt-4 text-3xl font-bold">{t.title}<Help topic="quizzes" locale={locale} /></h2>
       <p className="mt-1 text-base text-muted">{t.intro}</p>
 
       {quizzes.length === 0 && <p className="mt-4 text-muted">{t.empty}</p>}
@@ -93,7 +94,7 @@ export async function QuizzesView({ locale, canEdit, stats }: { locale: Locale; 
             </div>
             <details className="mt-2">
               <summary className="w-fit cursor-pointer text-base underline underline-offset-4 hover:text-brand">{t.manage}{responses ? ` · ${t.responses}: ${answers.length}` : ""}</summary>
-              <p className="mt-2 text-sm text-muted">{quizTypes[quiz.type]?.name[locale] ?? quiz.type} · <LocalTime value={quiz.created_at} /></p>
+              <p className="mt-2 text-sm text-muted">{quizTypes[quiz.type]?.name[locale] ?? quiz.type} · <LocalTime value={quiz.created_at} /><Help topic="manageQuiz" locale={locale} /></p>
             {canEdit && (
               <details className="mt-2 text-base">
                 <summary className="w-fit cursor-pointer underline underline-offset-4 hover:text-brand">{t.rename}</summary>
@@ -145,6 +146,7 @@ export async function QuizzesView({ locale, canEdit, stats }: { locale: Locale; 
             {responses && (
               <details className="mt-3 text-base">
                 <summary className="cursor-pointer font-semibold">{t.responses} ({answers.length})</summary>
+                <div className="mt-2"><Help topic="responses" locale={locale} /></div>
                 {answers.length === 0 && <p className="mt-2 text-muted">{t.noResponses}</p>}
                 {answers.map((response) => (
                   <details key={response.id} className="mt-2 rounded-lg border border-navy/10 p-3">
@@ -178,6 +180,7 @@ export async function QuizzesView({ locale, canEdit, stats }: { locale: Locale; 
           <summary className="btn btn-brand w-fit cursor-pointer list-none">+ {t.create}</summary>
           <form action={addQuiz} className={`mt-3 flex flex-wrap items-end gap-3 text-base ${card}`}>
             <label className="min-w-48 grow">{t.name}<input name="name" required maxLength={100} className={field} /></label>
+            <Help topic="createQuiz" locale={locale} />
             <label className="min-w-48">{t.type}
               <select name="type" className={field}>{Object.entries(quizTypes).map(([id, type]) => <option key={id} value={id}>{type.name[locale]} · {generated(id)}</option>)}</select>
             </label>

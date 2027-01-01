@@ -68,6 +68,8 @@ async function connect(): Promise<Query> {
   // Other domains that serve the short links; a link may prefer one, and a click keeps the one it came through.
   await query("CREATE TABLE IF NOT EXISTS domains (name VARCHAR(253) PRIMARY KEY, created_at VARCHAR(24) NOT NULL)");
   await query("ALTER TABLE shortlinks ADD COLUMN domain VARCHAR(253) NOT NULL DEFAULT ''").catch(() => {});
+  // A TEXT column cannot have a default, so it is empty (NULL) until the link is saved.
+  await query("ALTER TABLE shortlinks ADD COLUMN alias_utms TEXT").catch(() => {});
   await query("ALTER TABLE events ADD COLUMN domain VARCHAR(253) NOT NULL DEFAULT ''").catch(() => {});
   return query;
 }

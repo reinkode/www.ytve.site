@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { siteHost, siteUrl } from "../config";
 import { linkBase } from "../shared/link-url";
 import { snippets } from "../shared/conversion";
-import { aliasesOf, maxAliases } from "../shared/link-url";
+import { aliasesOf, aliasUtmsOf, maxAliases } from "../shared/link-url";
 import { flushSync } from "react-dom";
 import type { Locale } from "../config";
 import { targetUrl, utmFields } from "../shared/link-url";
@@ -19,6 +19,7 @@ import { Icon, SiteIcon, type Glyph } from "./icons";
 import { linksText } from "./links-text";
 import { CopyButton, QrButton } from "./qr";
 import { CountUp } from "./visuals";
+import { Help } from "./help";
 
 const field = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2 text-base";
 const chip = "cursor-pointer rounded-full border border-navy/20 bg-white px-3 py-1 text-sm transition hover:border-brand aria-pressed:border-navy aria-pressed:bg-navy aria-pressed:text-white";
@@ -118,6 +119,10 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel, dom
   // The row of parameters to put the cursor on once it is drawn.
   const focusRow = useRef<[number, number] | null>(null);
   const [aliases, setAliases] = useState<string[]>(() => (editing ? aliasesOf(editing) : []));
+  // The UTM tags of each alias, in the same order, and which ones are open.
+  const savedUtms = (name: string) => Object.fromEntries([...new URLSearchParams(editing ? aliasUtmsOf(editing)[name] : "")].map(([key, value]) => [key.slice(4), value]));
+  const [aliasTags, setAliasTags] = useState<Record<string, string>[]>(() => (editing ? aliasesOf(editing).map(savedUtms) : []));
+  const [tagsOpen, setTagsOpen] = useState<boolean[]>([]);
   // Addresses already in use that saving would switch off, and whether the person accepted that.
   const [lost, setLost] = useState<string[]>([]);
   const accepted = useRef(false);
@@ -127,7 +132,12 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel, dom
   const [removing, setRemoving] = useState({ index: 0, name: "" });
   const [removed, setRemoved] = useState<string[]>([]);
   const removal = useRef<HTMLDialogElement>(null);
-  const dropAlias = (index: number) => setAliases((list) => list.filter((_, i) => i !== index));
+  const dropAlias = (index: number) => {
+    const without = <T,>(list: T[]) => list.filter((_, i) => i !== index);
+    setAliases(without);
+    setAliasTags(without);
+    setTagsOpen(without);
+  };
   const askToDrop = (index: number) => {
     const name = aliases[index].trim().toLowerCase();
     if (!editing || !aliasesOf(editing).includes(name)) return dropAlias(index);
@@ -136,7 +146,12 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel, dom
   };
   const addAlias = () => setAliases((list) => (list.length < maxAliases ? [...list, ""] : list));
   const goOn = (keep: boolean) => {
-    if (keep) flushSync(() => setAliases((list) => [...list.filter((alias) => alias.trim()), ...lost]));
+    if (keep) flushSync(() => {
+      const filled = aliases.flatMap((alias, i) => (alias.trim() ? [i] : []));
+      setAliases([...filled.map((i) => aliases[i]), ...lost]);
+      setAliasTags([...filled.map((i) => aliasTags[i] ?? {}), ...lost.map(savedUtms)]);
+      setTagsOpen([]);
+    });
     accepted.current = true;
     warning.current?.close();
     formRef.current?.requestSubmit();
@@ -236,8 +251,19 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel, dom
             <span className="flex items-center border-r border-navy/20 bg-mist px-3 text-muted">{host}/</span>
             <input {...bind("slug")} className="min-w-0 flex-1 px-3 py-2 outline-none " placeholder="oferta" maxLength={64} />
           </span>
-          {aliases.map((alias, index) => (
-            <span key={index} className="rise mt-2 flex items-stretch overflow-hidden rounded-md border-2 border-[#6d28d9]/40 bg-white focus-within:border-[#6d28d9]">
+          {aliases.map((alias, index) => {
+            const tags = aliasTags[index] ?? {};
+            const used = utmFields.filter((f) => tags[f]?.trim());
+            const own = new URLSearchParams(used.map((f) => [`utm_${f}`, tags[f].trim()])).toString();
+            let arrives = "";
+            try {
+              if (tagsOpen[index] && values.destination) arrives = targetUrl({ ...values, params } as never, "", sample, own);
+            } catch {
+              // Still being typed.
+            }
+            return (
+            <span key={index} className="block">
+            <span className="rise mt-2 flex items-stretch overflow-hidden rounded-md border-2 border-[#6d28d9]/40 bg-white focus-within:border-[#6d28d9]">
               <span className="flex items-center bg-[#6d28d9] px-3 text-sm font-semibold text-white">alias</span>
               <span className="flex items-center border-r border-navy/20 bg-mist px-3 text-muted max-sm:hidden">{host}/</span>
               <input name="alias" value={alias} autoFocus={!alias} maxLength={64} aria-label={`Alias ${index + 1}`} className="min-w-0 flex-1 px-3 py-2 outline-none"
@@ -247,9 +273,27 @@ export function LinkForm({ locale, editing, template, folders, tags, cancel, dom
                   event.preventDefault();
                   if (alias.trim()) addAlias();
                 }} />
+              <button type="button" title={t.help.aliasUtm} aria-expanded={Boolean(tagsOpen[index])} className="cursor-pointer border-l border-navy/20 px-3 text-sm font-semibold text-[#6d28d9] aria-expanded:bg-mist"
+                onClick={() => setTagsOpen((list) => { const next = [...list]; next[index] = !next[index]; return next; })}>UTM{used.length > 0 && ` (${used.length})`}</button>
               <button type="button" title={t.removeAlias} aria-label={t.removeAlias} className="cursor-pointer px-3 text-xl text-muted hover:text-brand" onClick={() => askToDrop(index)}>×</button>
             </span>
-          ))}
+            {/* Always in the form, so that each alias keeps its own tags when saving. */}
+            <span hidden={!tagsOpen[index]} className="mt-1 block rounded-md border border-[#6d28d9]/30 bg-mist/50 p-3">
+              <span className="block text-sm text-muted">{t.help.aliasUtm}</span>
+              <span className="mt-2 grid gap-2 sm:grid-cols-2">
+                {utmFields.map((f) => (
+                  <label key={f} className="block text-sm font-semibold">{`utm_${f}`}
+                    <input name={`alias_utm_${f}`} className={field} maxLength={100} value={tags[f] ?? ""} placeholder={values[f]}
+                      onChange={(event) => setAliasTags((list) => { const next = [...list]; next[index] = { ...next[index], [f]: event.target.value }; return next; })}
+                      onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} />
+                  </label>
+                ))}
+              </span>
+              {arrives && <span className="mt-2 block break-all text-sm text-muted">{t.preview}: {arrives}</span>}
+            </span>
+            </span>
+            );
+          })}
           <span className="mt-2 flex flex-wrap items-center gap-2">
             <button type="button" className={chip} title={t.help.alias} disabled={aliases.length >= maxAliases} onClick={addAlias}>+ Alias</button>
           </span>
@@ -577,6 +621,7 @@ export function LinkList({ locale, links, base, open, selected, canEdit }: { loc
                         <li key={alias} className="flex flex-wrap items-center gap-2">
                           <span className="rounded-full bg-[#6d28d9] px-2 text-xs font-semibold text-white">alias</span>
                           <span className="break-all font-semibold">/{alias}</span>
+                          {aliasUtmsOf(link)[alias] && <span className="break-all text-muted">{[...new URLSearchParams(aliasUtmsOf(link)[alias])].map(([key, value]) => `${key}=${value}`).join(" · ")}</span>}
                           <CopyButton value={`${linkBase(link.domain)}/${alias}`} label={<><Icon name="copy" /><span className="sr-only">{t.copy}</span></>} done={<><Icon name="check" className="size-4 text-[#006300]" /><span className="sr-only">{t.copied}</span></>} />
                         </li>
                       ))}
@@ -668,7 +713,7 @@ export function LinkManager({ domains, locale, links, base, editing, template, f
       </button>}
       {canEdit && formOpen && (
         <section id="link-form" className="rise relative mt-3 rounded-2xl border border-navy/10 bg-white p-5 shadow-sm">
-          <h2 className="flex items-center gap-2 text-2xl font-bold"><Icon name={editing ? "edit" : "plus"} className="size-5 text-brand" />{editing ? `${t.edit} /${editing.slug}` : t.create}</h2>
+          <h2 className="flex items-center gap-2 text-2xl font-bold"><Icon name={editing ? "edit" : "plus"} className="size-5 text-brand" />{editing ? `${t.edit} /${editing.slug}` : t.create}<Help topic="linkForm" locale={locale} /></h2>
           <LinkForm domains={domains} key={subject} template={template} locale={locale} editing={editing} cancel={base} folders={folders} tags={tags} />
         </section>
       )}

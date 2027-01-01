@@ -7,6 +7,7 @@ import { LocalTime } from "./controls";
 import { Icon, ValueIcon } from "./icons";
 import { linksText } from "./links-text";
 import { Hint } from "./links-ui";
+import { Help } from "./help";
 
 export type StreamRow = { domain: string; slug: string; at: string; robot: string; country: string; flag: string; referrer: string; utm: string; browser: string; device: string; ip: string };
 export type ConversionRow = { slug: string; at: string; type: string; country: string; flag: string; utm: string; goal: string; value: string };
@@ -53,7 +54,7 @@ export function ClickStream({ locale, rows, showIps, showBots, actions }: { loca
             <span className={`inline-flex transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-90" : ""}`}><Icon name="chevron" className="size-5" /></span>
             {t.stream} ({total}{rows.length >= 500 ? "+" : ""})
           </button>
-          <Hint text={t.help.stream} />
+          <Help topic="clickStream" locale={locale} />
         </h3>
         {actions}
       </div>
@@ -108,7 +109,7 @@ export function Conversions({ locale, rows, visitors, converted }: { locale: Loc
   }
   return (
     <section className={card}>
-      <h3 className="text-2xl font-bold">{t.conversions}<Hint text={t.help.conversions} /></h3>
+      <h3 className="text-2xl font-bold">{t.conversions}<Help topic="conversions" locale={locale} /></h3>
       <p className="mt-2 text-base text-muted">{t.conversionIntro}</p>
       <div className="relative mt-3 flex flex-wrap gap-3">
         {Object.entries(names).map(([type, name]) => (

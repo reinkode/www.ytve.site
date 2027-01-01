@@ -12,7 +12,7 @@ import { clientIp, createLimiter } from "../server/rate-limit";
 import { deleteAddress, deleteStatistics } from "../server/report";
 import { deleteShortlink, resetShortlink, setShortlinkEnabled, findByAddress, renameShortlink, isDestination, isReserved, isSlug, randomSlug, redirectTypes, saveShortlink } from "../server/shortlinks";
 import { figuresChanged } from "../server/changed";
-import { aliasesOf, maxAliases } from "../shared/link-url";
+import { aliasesOf, maxAliases, utmFields } from "../shared/link-url";
 import { addDomain, cleanDomain, listDomains, removeDomain } from "../server/domains";
 import { canAlias, removeAlias, removeDns } from "../server/hostinger";
 
@@ -88,6 +88,13 @@ export async function saveLink(form: FormData) {
   if (existing && !old) redirect("/dashboard/?view=links");
   const slug = field("slug", 65).toLowerCase() || old?.slug || randomSlug();
   const aliases = [...new Set(form.getAll("alias").map((value) => String(value).trim().toLowerCase()).filter(Boolean))].filter((alias) => alias !== slug);
+  // The tags of each alias come in the same order as the aliases.
+  const typed = form.getAll("alias").map((value) => String(value).trim().toLowerCase());
+  const tags = Object.fromEntries(utmFields.map((f) => [f, form.getAll(`alias_utm_${f}`).map((value) => String(value).trim().slice(0, 100))]));
+  const aliasUtms = Object.fromEntries(typed.flatMap((name, index) => {
+    const own = new URLSearchParams(utmFields.flatMap((f) => (tags[f][index] ? [[`utm_${f}`, tags[f][index]]] : []))).toString();
+    return own && aliases.includes(name) ? [[name, own]] : [];
+  }));
   const addresses = { destination: field("destination", 1001), ios: field("ios", 1001), android: field("android", 1001), fallback: field("fallback", 1001) };
   const back = (error: string) => `/dashboard/?view=links&error=${error}${old ? `&edit=${old.slug}` : ""}`;
   if (![slug, ...aliases].every(isSlug) || aliases.length > maxAliases || !addresses.destination || Object.values(addresses).some((value) => value && !isDestination(value))) redirect(back("invalid"));
@@ -103,7 +110,7 @@ export async function saveLink(form: FormData) {
   if (old && slug !== old.slug) await renameShortlink(old.slug, slug);
   await saveShortlink(
     {
-      ...addresses, slug, domain: known.includes(domain) ? domain : "", aliases: aliases.join(","), workspace: old?.workspace ?? context.workspace?.id ?? "", title: field("title", 150), folder: field("folder", 80),
+      ...addresses, slug, domain: known.includes(domain) ? domain : "", aliases: aliases.join(","), alias_utms: Object.keys(aliasUtms).length ? JSON.stringify(aliasUtms) : "", workspace: old?.workspace ?? context.workspace?.id ?? "", title: field("title", 150), folder: field("folder", 80),
       tags: [...new Set(field("tags", 300).split(",").map((tag) => tag.trim().toLowerCase().slice(0, 30)).filter(Boolean))].slice(0, 10).join(","),
       params: cleanParams(field("params", 4000)),
       source: field("source"), medium: field("medium"), campaign: field("campaign"), term: field("term"), content: field("content"),

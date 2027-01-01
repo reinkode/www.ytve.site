@@ -7,7 +7,7 @@ import { ValueIcon } from "./icons";
 type Labels = Record<"live" | "activeNow" | "lastHalfHour" | "latest" | "time" | "address" | "ip" | "source" | "device" | "updates" | "updateError" | "empty", string>;
 
 /** Refreshes itself every 10 seconds while the tab is visible. */
-export function LivePanel({ query, showIps, t, action }: { query: string; showIps: boolean; t: Labels; action?: React.ReactNode }) {
+export function LivePanel({ query, showIps, t, action, help }: { query: string; showIps: boolean; t: Labels; action?: React.ReactNode; help?: React.ReactNode }) {
   const [data, setData] = useState<Live | null>(null);
   const [failed, setFailed] = useState(false);
   const [updated, setUpdated] = useState("");
@@ -52,6 +52,7 @@ export function LivePanel({ query, showIps, t, action }: { query: string; showIp
             <span className="relative inline-flex size-3 rounded-full bg-brand" />
           </span>
           {t.live}
+          {help}
         </h2>
         <div className="flex items-center gap-3">
           <p role="status" className="text-sm text-muted">{failed ? t.updateError : t.updates}{updated && ` · ${updated}`}</p>

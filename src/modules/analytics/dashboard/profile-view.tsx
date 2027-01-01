@@ -4,6 +4,7 @@ import { MIN_PASSWORD, type Account } from "../server/auth";
 import { changePassword } from "./actions";
 import { usersText } from "./users-text";
 import { workspacesText } from "./workspaces-text";
+import { Help } from "./help";
 
 const field = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2 text-base";
 
@@ -15,7 +16,7 @@ export function ProfileView({ locale, account, error, saved }: { locale: Locale;
 
   return (
     <section className="mt-4 max-w-md rounded-2xl border border-navy/10 bg-white p-5 shadow-sm">
-      <h2 className="text-2xl font-bold">{t.profile}</h2>
+      <h2 className="text-2xl font-bold">{t.profile}<Help topic="profile" locale={locale} /></h2>
       <p className="mt-1 text-base"><strong>{account.name || "admin"}</strong> <span className="text-muted">· {account.role === "none" ? workspacesText[locale].only : `${t.roles[account.role]} — ${t.can[account.role]}`}</span></p>
       {saved && <p role="status" className="mt-3 font-bold">{t.changed}</p>}
       {error && t.errors[error] && <p role="alert" className="mt-3 text-brand">{t.errors[error]}</p>}

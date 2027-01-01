@@ -30,6 +30,7 @@ import { usersText } from "./users-text";
 import { UsersView } from "./users-view";
 import { workspacesText } from "./workspaces-text";
 import { MembersView, WorkspacesView } from "./workspaces-view";
+import { Help } from "./help";
 
 export const dynamic = "force-dynamic";
 
@@ -161,7 +162,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <header className="border-b border-navy/10">
         <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 pb-3">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <h1 className="text-4xl font-extrabold">{t.title}</h1>
+            <h1 className="text-4xl font-extrabold">{t.title}{(onStats || linksPage || config) && <Help locale={locale} topic={linksPage ? "links" : config ? "settings" : "stats"} />}</h1>
             {context.choices.length > 0 && (
               <WorkspaceSwitch label={w.switch} current={workspace?.id ?? ""}
                 options={[...(context.general ? [["", w.general] as [string, string]] : []), ...context.choices.map((c): [string, string] => [c.id, c.name])]} />
@@ -196,7 +197,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <div className="min-w-0">
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-sm">
-        <p className="text-muted">{t.note.replace("{zone}", zone.replaceAll("_", " "))} <OwnVisits t={t} /></p>
+        <p className="text-muted">{t.note.replace("{zone}", zone.replaceAll("_", " "))} <OwnVisits t={t} /><Help topic="visits" locale={locale} /></p>
         {canDelete && !accessLog && !config && !profile && !extra && !domainsPage && (
           <div className="flex flex-wrap gap-4">
             {filter.path && (
@@ -237,6 +238,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             className="rounded-md border border-navy/20 bg-white px-3 py-2 aria-[current=page]:bg-navy aria-[current=page]:text-white">
             {t.all}
           </Link>
+          <Help topic="period" locale={locale} />
         </nav>
         <Form key={`${range.from}-${range.to}`} action="/dashboard/" className="flex flex-wrap items-end gap-2">
           {hidden(Object.fromEntries(filterQuery))}
@@ -249,6 +251,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <label className="min-w-40 grow">{t.filterAddress}
               <input key={filter.path ?? ""} name="path" list="addresses" defaultValue={filter.path} placeholder="/prueba" className={field} />
             </label>
+            <Help topic="filter" locale={locale} />
             <datalist id="addresses">{report.addresses.map((a) => <option key={a.path} value={a.path} />)}</datalist>
             <button type="submit" className="cursor-pointer rounded-md border-2 border-navy bg-navy px-4 py-2 text-white">{t.apply}</button>
           </form>
@@ -273,7 +276,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       ) : accessLog ? (
         <section className={`mt-4 ${card}`}>
           <div className="flex items-start justify-between gap-3">
-            <h2 className="text-2xl font-bold">{t.accessLog}</h2>
+            <h2 className="text-2xl font-bold">{t.accessLog}<Help topic="accessLog" locale={locale} /></h2>
             {eye}
           </div>
           <p className="mt-1 text-base text-muted">{t.accessNote}</p>
@@ -327,7 +330,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           href={link} canDelete={canDelete} note={withLinks ? t.linksCounted : undefined} />
       ) : (
         <>
-          <LivePanel action={eye} key={filterQuery.toString()} query={filterQuery.toString()} showIps={showIps} t={t} />
+          <LivePanel action={eye} key={filterQuery.toString()} query={filterQuery.toString()} showIps={showIps} t={t} help={<Help topic="live" locale={locale} />} />
           <RobotLog locale={locale} report={report} showIps={showIps} showBots={showBots} eye={eye} bot={bot} />
         </>
       )}

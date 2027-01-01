@@ -13,6 +13,7 @@ import { linksText } from "./links-text";
 import { text } from "./text";
 import { AutoRefresh, LinkManager } from "./links-ui";
 import { ReportView } from "./report-view";
+import { Help } from "./help";
 
 const date = "mt-1 w-full rounded-md border-2 border-navy/20 bg-white px-3 py-2 text-base";
 
@@ -66,7 +67,7 @@ export async function LinksView({ locale, params, showIps, canSeeIps, canEdit, c
 
   return (
     <>
-      <p className="mt-4 text-base text-muted">{t.intro} {t.note}</p>
+      <p className="mt-4 text-base text-muted">{t.intro} {t.note}<Help topic="linkList" locale={locale} /></p>
       {params.error && t.errors[params.error] && <p role="alert" className="mt-2 text-brand">{t.errors[params.error]}</p>}
 
       <AutoRefresh />
@@ -91,6 +92,7 @@ export async function LinksView({ locale, params, showIps, canSeeIps, canEdit, c
             className="rounded-md border border-navy/20 bg-white px-3 py-2 aria-[current=page]:bg-navy aria-[current=page]:text-white">
             {s.all}
           </Link>
+          <Help topic="period" locale={locale} />
         </nav>
         <Form key={`${range.from}-${range.to}`} action="/dashboard/" className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="view" value="links" />
@@ -104,7 +106,7 @@ export async function LinksView({ locale, params, showIps, canSeeIps, canEdit, c
 
       <h2 id="link-stats" className="mt-8 text-3xl font-bold">
         {selected ? t.of.replace("{slug}", selected) : t.allStats}
-        {selected && <a href={href({})} className="ml-3 font-sans text-base font-normal underline underline-offset-4">{t.allStats}</a>}
+        {selected && <a href={href({})} className="ml-3 font-sans text-base font-normal underline underline-offset-4">{t.allStats}</a>}<Help topic="linkStats" locale={locale} />
       </h2>
       {active && (
         <p className="mt-3 text-base">

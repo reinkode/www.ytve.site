@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { clidParam } from "../shared/conversion";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { siteUrl } from "../config";
+import { aliasUtmsOf } from "../shared/link-url";
 import { recordEvent } from "./analytics";
 import { isDatabaseConfigured } from "./db";
 import { requestDomain } from "./domains";
@@ -19,7 +20,8 @@ export async function shortlinkRedirect(request: NextRequest, event: NextFetchEv
     let target = new URL(link.fallback || "/", siteUrl).toString();
     let status = 302;
     if (!(await isExpired(link))) {
-      target = targetUrl(link, request.headers.get("user-agent") ?? "", search);
+      const aliasUtms = link.slug === slug ? "" : aliasUtmsOf(link)[slug];
+      target = targetUrl(link, request.headers.get("user-agent") ?? "", search, aliasUtms);
       status = link.status;
       // The owner's own clicks are not counted, nor those made to try a link from the dashboard.
       if (!request.cookies.has("owner") && !request.cookies.has("skip")) {

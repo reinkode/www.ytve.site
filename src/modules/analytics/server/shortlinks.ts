@@ -7,7 +7,7 @@ import { aliasesOf, targetUrl, utmFields } from "../shared/link-url";
 export { targetUrl, utmFields };
 export const redirectTypes = [302, 301, 307] as const;
 
-export type Shortlink = Record<"slug" | "title" | "destination" | "ios" | "android" | "fallback" | "expires" | "created_at" | "folder" | "tags" | "params" | "workspace" | "aliases" | "domain" | (typeof utmFields)[number], string> & {
+export type Shortlink = Record<"slug" | "title" | "destination" | "ios" | "android" | "fallback" | "expires" | "created_at" | "folder" | "tags" | "params" | "workspace" | "aliases" | "alias_utms" | "domain" | (typeof utmFields)[number], string> & {
   max_clicks: number;
   status: number;
   enabled: number;
@@ -41,7 +41,7 @@ export async function findShortlink(slug: string) {
   return row ? parse(row) : undefined;
 }
 
-const columns = ["slug", "title", "destination", "ios", "android", "fallback", ...utmFields, "expires", "max_clicks", "status", "enabled", "created_at", "folder", "tags", "params", "workspace", "track", "aliases", "domain"] as const;
+const columns = ["slug", "title", "destination", "ios", "android", "fallback", ...utmFields, "expires", "max_clicks", "status", "enabled", "created_at", "folder", "tags", "params", "workspace", "track", "aliases", "domain", "alias_utms"] as const;
 
 /** The link that answers to this name, whether it is its own or an alias. */
 export async function findByAddress(name: string) {
@@ -62,9 +62,9 @@ export async function renameShortlink(from: string, to: string) {
 export async function saveShortlink(link: Shortlink, exists: boolean) {
   if (exists) {
     const changed = columns.filter((c) => c !== "slug" && c !== "created_at");
-    await db(`UPDATE shortlinks SET ${changed.map((c) => `${c} = ?`).join(", ")} WHERE slug = ?`, [...changed.map((c) => link[c]), link.slug]);
+    await db(`UPDATE shortlinks SET ${changed.map((c) => `${c} = ?`).join(", ")} WHERE slug = ?`, [...changed.map((c) => link[c] ?? ""), link.slug]);
   } else {
-    await db(`INSERT INTO shortlinks (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`, columns.map((c) => link[c]));
+    await db(`INSERT INTO shortlinks (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`, columns.map((c) => link[c] ?? ""));
   }
 }
 

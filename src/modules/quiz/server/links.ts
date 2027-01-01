@@ -82,7 +82,7 @@ export async function unlinkAddress(token: string, name: string, destination: st
     await db("DELETE FROM quiz_paused_links WHERE token = ? AND link = ?", [token, link.created_at]);
   } else {
     await saveShortlink({ ...link, aliases: aliasesOf(link).filter((alias) => alias !== name).join(",") }, true);
-    await saveShortlink({ ...link, ...elsewhere, slug: name, aliases: "", created_at: new Date().toISOString() }, false);
+    await saveShortlink({ ...link, ...elsewhere, slug: name, aliases: "", alias_utms: "", created_at: new Date().toISOString() }, false);
   }
 }
 

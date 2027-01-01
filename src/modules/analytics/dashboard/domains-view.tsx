@@ -8,6 +8,7 @@ import { domainParts } from "../shared/domain-parts";
 import { ActivateDomain, AddDomain, ConnectionCheck, RemoveDomain } from "./domains";
 import { domainsText } from "./domains-text";
 import { CopyButton } from "./qr";
+import { Help } from "./help";
 
 const card = "mt-4 rounded-2xl border border-navy/10 bg-white p-5 shadow-sm";
 
@@ -43,7 +44,7 @@ export async function DomainsView({ locale, selected, error, removed, records }:
     return (
       <section className="text-base">
         <a href="/dashboard/?view=domains" className="mt-4 inline-block underline underline-offset-4 hover:text-brand">← {t.back}</a>
-        <h2 className="mt-2 break-all text-3xl font-bold">{name}</h2>
+        <h2 className="mt-2 break-all text-3xl font-bold">{name}<Help topic="domainSteps" locale={locale} /></h2>
         {!automatic && step(1, t.park.title, <>
           <ol className="list-decimal pl-5">{parking.map((s) => <li key={s} className="mt-1">{fill(s, name)}</li>)}</ol>
           {!canAlias() && <p className="mt-2 text-sm text-muted">{t.activate.off}</p>}
@@ -81,7 +82,7 @@ export async function DomainsView({ locale, selected, error, removed, records }:
 
   return (
     <section className="text-base" aria-labelledby="domains-title">
-      <h2 id="domains-title" className="mt-4 text-3xl font-bold">{t.title}</h2>
+      <h2 id="domains-title" className="mt-4 text-3xl font-bold">{t.title}<Help topic="domains" locale={locale} /></h2>
       <p className="mt-1 text-muted">{fill(t.intro)}</p>
       {error === "domain" && <p role="alert" className="mt-2 text-brand">{t.invalid}</p>}
       {removed && (
@@ -105,6 +106,7 @@ export async function DomainsView({ locale, selected, error, removed, records }:
       ))}
       <details className={card}>
         <summary className="cursor-pointer font-semibold">{t.keepSite.title}</summary>
+        <div className="mt-2"><Help topic="keepSite" locale={locale} /></div>
         {list(t.keepSite.steps)}
       </details>
     </section>
